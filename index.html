@@ -1,0 +1,3057 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Эрудит 2.0: Викторина и мини-игры</title>
+    <style>
+        :root {
+            --primary: #4CAF50;
+            --primary-dark: #388E3C;
+            --secondary: #FF9800;
+            --bg: #FFF8E1;
+            --text: #3E2723;
+            --white: #ffffff;
+            --error: #E53935;
+            --locked: #BDBDBD;
+            --anagram: #2196F3;
+            --sudoku: #9C27B0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            touch-action: manipulation;
+            user-select: none;
+        }
+
+        h1 { font-size: 2rem; margin: 15px 0; text-align: center; color: var(--primary-dark); }
+        h2 { font-size: 1.4rem; margin: 10px 0; text-align: center; }
+        h3 { font-size: 1.2rem; margin: 8px 0; text-align: center; }
+        p { font-size: 1.1rem; line-height: 1.4; text-align: center; margin-bottom: 15px; padding: 0 10px; }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+        
+        .screen.active { display: flex; animation: fadeIn 0.4s ease-in-out; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        button {
+            background-color: var(--primary);
+            color: var(--white);
+            border: none;
+            padding: 15px 20px;
+            font-size: 1.1rem;
+            border-radius: 12px;
+            margin: 8px;
+            cursor: pointer;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+            transition: all 0.1s;
+            font-weight: bold;
+        }
+
+        button:active { transform: translateY(4px); box-shadow: none; }
+        button:disabled { background-color: #ccc; box-shadow: none; color: #666; cursor: default; transform: none; }
+
+        .btn-option {
+            background-color: var(--white);
+            color: var(--text);
+            border: 2px solid var(--primary);
+            font-size: 1.2rem;
+            text-align: left;
+            padding: 15px;
+            white-space: normal;
+            line-height: 1.3;
+        }
+
+        .btn-option.correct { background-color: #C8E6C9; border-color: var(--primary-dark); }
+        .btn-option.wrong { background-color: #FFCDD2; border-color: var(--error); opacity: 0.7; }
+
+        .btn-promo { background-color: var(--secondary); margin-top: 20px; }
+        .btn-hint { background-color: #7E57C2; font-size: 1rem; padding: 10px; width: auto; min-width: 200px; }
+        .btn-menu { background-color: #78909C; width: auto; }
+        .btn-restart { background-color: var(--error); margin-top: 10px; }
+
+        /* Стили для главного меню с выбором игр */
+        .games-menu {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 400px;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .game-card {
+            background: white;
+            padding: 25px 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 3px solid transparent;
+        }
+
+        .game-card:hover, .game-card:active {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+
+        .game-card.quiz { border-color: var(--primary); }
+        .game-card.anagram { border-color: var(--anagram); }
+        .game-card.sudoku { border-color: var(--sudoku); }
+
+        .game-icon {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .game-title {
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .game-description {
+            font-size: 0.9rem;
+            color: #666;
+            text-align: center;
+        }
+
+        .top-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            background: rgba(255,255,255,0.9);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-radius: 0 0 15px 15px;
+            box-sizing: border-box;
+        }
+
+        .level-badge { font-weight: bold; color: var(--primary-dark); }
+        .hint-badge { 
+            background: var(--secondary); color: white; 
+            padding: 5px 12px; border-radius: 20px; 
+            font-weight: bold; font-size: 1rem; 
+            display: flex; align-items: center; gap: 5px;
+        }
+
+        .progress-wrapper {
+            width: 100%;
+            max-width: 400px;
+            background-color: #E0E0E0;
+            height: 8px;
+            border-radius: 4px;
+            margin: 15px 0;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            background-color: var(--primary);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .levels-grid {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 400px;
+            gap: 10px;
+            padding-bottom: 20px;
+            margin-top: 10px;
+        }
+
+        .level-card {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 12px;
+            border-left: 6px solid var(--locked);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .level-card:active { transform: scale(0.98); }
+        .level-card.unlocked { border-left-color: var(--primary); }
+        .level-card.completed { border-left-color: var(--primary-dark); background-color: #F1F8E9; }
+
+        .level-info h3 { margin: 0; font-size: 1.1rem; }
+        .level-info span { font-size: 0.85rem; color: #666; }
+        .level-status { font-size: 1.5rem; }
+
+        /* Модальное окно */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(3px);
+        }
+        .modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 20px;
+            text-align: center;
+            width: 85%;
+            max-width: 350px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            position: relative;
+        }
+        .close-modal {
+            position: absolute; top: 10px; right: 15px; font-size: 1.5rem; cursor: pointer; color: #888;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            font-size: 1.2rem;
+            margin: 15px 0;
+            border: 2px solid #ccc;
+            border-radius: 10px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        input:focus { border-color: var(--secondary); outline: none; }
+        input::placeholder { color: #aaa; }
+
+        /* Стили для Анаграмм */
+        .anagram-container {
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            margin-top: 10px;
+            padding: 0 10px;
+            box-sizing: border-box;
+        }
+        .anagram-timer {
+            font-size: 1.2rem;
+            color: var(--anagram);
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .letters-container {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 15px 0;
+            min-height: 60px;
+            padding: 5px;
+        }
+        .letter-box {
+            background: white;
+            border: 2px solid var(--anagram);
+            border-radius: 8px;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 0 rgba(33, 150, 243, 0.4);
+            user-select: none;
+        }
+        @media (max-width: 360px) {
+            .letter-box {
+                width: 40px;
+                height: 40px;
+                font-size: 1.3rem;
+            }
+        }
+        .letter-box.selected { background-color: #E3F2FD; transform: translateY(2px); }
+        .letter-box.placed { background-color: #C8E6C9; border-color: var(--primary); cursor: default; }
+        .answer-container {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+            min-height: 60px;
+            padding: 5px;
+        }
+        .answer-slot {
+            background: #F5F5F5;
+            border: 2px dashed #888;
+            border-radius: 8px;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            font-weight: bold;
+        }
+        @media (max-width: 360px) {
+            .answer-slot {
+                width: 40px;
+                height: 40px;
+                font-size: 1.3rem;
+            }
+        }
+        .answer-slot.filled { background-color: #FFF9C4; border: 2px solid var(--secondary); }
+        
+        /* Контейнер для кнопок управления анаграммы */
+        .anagram-controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin: 15px 0;
+            width: 100%;
+            max-width: 400px;
+            padding: 0 10px;
+            box-sizing: border-box;
+        }
+        
+        .anagram-controls button {
+            flex: 1;
+            min-width: 120px;
+            max-width: 180px;
+            padding: 12px 8px;
+            font-size: 1rem;
+            margin: 4px;
+        }
+        
+        @media (max-width: 360px) {
+            .anagram-controls button {
+                min-width: 100px;
+                font-size: 0.9rem;
+                padding: 10px 6px;
+            }
+        }
+        
+        .anagram-level-info {
+            margin: 10px 0;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* ОБНОВЛЁННЫЕ Стили для Судоку - классическая сетка 9x9 с блоками 3x3 */
+        .sudoku-container {
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            margin-top: 10px;
+            padding: 0 10px;
+            box-sizing: border-box;
+        }
+        
+        .sudoku-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            margin: 10px auto;
+            border: 3px solid #333;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #333;
+            max-width: 400px;
+        }
+        
+        .sudoku-cell {
+            background: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+            transition: background-color 0.2s;
+            aspect-ratio: 1;
+            min-height: 0;
+        }
+        
+        @media (max-width: 480px) {
+            .sudoku-grid {
+                max-width: 360px;
+            }
+            .sudoku-cell {
+                font-size: 1rem;
+            }
+        }
+        
+        @media (max-width: 400px) {
+            .sudoku-grid {
+                max-width: 320px;
+            }
+            .sudoku-cell {
+                font-size: 0.9rem;
+            }
+        }
+        
+        @media (max-width: 360px) {
+            .sudoku-grid {
+                max-width: 300px;
+            }
+            .sudoku-cell {
+                font-size: 0.8rem;
+            }
+        }
+        
+        /* Толстые границы для блоков 3x3 */
+        .sudoku-cell:nth-child(3n) {
+            border-right: 2px solid #333;
+        }
+        
+        .sudoku-cell:nth-child(n+19):nth-child(-n+27),
+        .sudoku-cell:nth-child(n+46):nth-child(-n+54) {
+            border-bottom: 2px solid #333;
+        }
+        
+        /* Убираем лишние границы по краям */
+        .sudoku-cell:nth-child(9n) {
+            border-right: none;
+        }
+        
+        .sudoku-cell:nth-child(n+73) {
+            border-bottom: none;
+        }
+        
+        .sudoku-cell.fixed { 
+            background: #f0f0f0; 
+            color: #333; 
+            cursor: default;
+            font-weight: bold;
+        }
+        
+        .sudoku-cell.selected { background: #BBDEFB; }
+        .sudoku-cell.error { background: #FFEBEE; color: #E53935; }
+        .sudoku-cell.highlighted { background: #FFF9C4; }
+        
+        .sudoku-controls { 
+            display: flex; 
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 5px; 
+            margin: 15px 0;
+            max-width: 400px;
+        }
+        
+        .num-btn { 
+            width: 40px; 
+            height: 40px; 
+            padding: 0; 
+            font-size: 1rem; 
+            margin: 0; 
+            background-color: var(--sudoku);
+        }
+        
+        @media (max-width: 360px) {
+            .num-btn {
+                width: 35px;
+                height: 35px;
+                font-size: 0.9rem;
+            }
+        }
+        
+        .sudoku-info {
+            margin: 10px 0;
+            color: #666;
+            font-size: 0.9rem;
+        }
+        
+        .sudoku-level-selector {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin: 15px 0;
+            max-width: 400px;
+        }
+        
+        .sudoku-level-btn {
+            padding: 8px 12px;
+            background: var(--sudoku);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        
+        .sudoku-level-btn.active {
+            background: var(--primary-dark);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2);
+        }
+        
+        .sudoku-level-btn.completed {
+            background: var(--primary);
+        }
+        
+        /* Победный экран */
+        .win-icon { font-size: 4rem; margin: 20px 0; animation: bounce 1s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+        /* Контейнер для кнопок управления меню */
+        .menu-controls {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 400px;
+            margin-top: 20px;
+        }
+
+        /* Стили для экрана выбора уровня викторины */
+        .quiz-levels-screen {
+            padding-top: 10px;
+        }
+        
+        .back-button {
+            position: absolute;
+            left: 15px;
+            top: 15px;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--primary-dark);
+            width: auto;
+            padding: 5px;
+        }
+        
+        /* Сетка для выбора уровня судоку */
+        .sudoku-levels-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+            width: 100%;
+            max-width: 400px;
+        }
+        
+        .sudoku-level-card {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+        
+        .sudoku-level-card:hover {
+            transform: translateY(-3px);
+        }
+        
+        .sudoku-level-card.completed {
+            background: #E8F5E9;
+            border: 2px solid var(--primary);
+        }
+        
+        .sudoku-level-card.active {
+            border: 2px solid var(--sudoku);
+        }
+        
+        .sudoku-level-size {
+            font-size: 1rem;
+            font-weight: bold;
+            color: var(--sudoku);
+            margin: 3px 0;
+        }
+        
+        .sudoku-level-difficulty {
+            font-size: 0.7rem;
+            color: #666;
+        }
+        
+        .sudoku-level-fills {
+            font-size: 0.7rem;
+            color: #666;
+            margin-top: 3px;
+        }
+        
+        /* Скролл для уровней викторины */
+        .levels-scroll-container {
+            width: 100%;
+            max-width: 400px;
+            overflow-y: auto;
+            max-height: 70vh;
+            padding-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ГЛАВНОЕ МЕНЮ С ВЫБОРОМ ИГР -->
+    <div id="main-menu-screen" class="screen active">
+        <h1>🎮 Эрудит 2.0</h1>
+        <p>Выберите игру и развивайте свои знания!</p>
+        
+        <div class="games-menu">
+            <div class="game-card quiz" onclick="openQuizLevels()">
+                <div class="game-icon">❓</div>
+                <div class="game-title">Викторина</div>
+                <div class="game-description">40 уровней на разные темы</div>
+            </div>
+            
+            <div class="game-card anagram" onclick="openAnagramLevels()">
+                <div class="game-icon">🔤</div>
+                <div class="game-title">Анаграмма</div>
+                <div class="game-description">15 уровней с разными словами</div>
+            </div>
+            
+            <div class="game-card sudoku" onclick="openSudokuLevels()">
+                <div class="game-icon">🧩</div>
+                <div class="game-title">Судоку</div>
+                <div class="game-description">20 уровней классического судоку 9x9</div>
+            </div>
+        </div>
+
+        <div class="menu-controls">
+            <button class="btn-promo" onclick="openPromoModal()">🎁 Ввести промокод</button>
+            <button class="btn-restart" onclick="confirmRestart()">🔄 Сбросить прогресс</button>
+            <p style="font-size: 0.8rem; color: #888; margin-top: 10px;">Прогресс автоматически сохраняется</p>
+        </div>
+    </div>
+
+    <!-- ЭКРАН ВЫБОРА УРОВНЯ ВИКТОРИНЫ -->
+    <div id="quiz-levels-screen" class="screen">
+        <div class="top-bar">
+            <button class="back-button" onclick="goToMainMenu()">←</button>
+            <div class="level-badge">Викторина: Выбор уровня</div>
+            <div class="hint-badge">💡 <span id="menu-hints-count">3</span></div>
+        </div>
+        
+        <div class="levels-scroll-container">
+            <div class="levels-grid" id="levels-container">
+                <!-- Уровни викторины генерируются JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН ИГРЫ (ВИКТОРИНА) -->
+    <div id="game-screen" class="screen">
+        <div class="top-bar">
+            <button class="back-button" onclick="goToQuizLevels()">←</button>
+            <div class="level-badge" id="game-level-title">Уровень 1</div>
+            <div class="hint-badge">💡 <span id="hints-count">3</span></div>
+        </div>
+        
+        <div class="progress-wrapper">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+
+        <div style="flex-grow: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 500px;">
+            <h2 id="question-text">Текст вопроса...</h2>
+            
+            <div id="options-container" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+                <!-- Кнопки ответов -->
+            </div>
+        </div>
+
+        <div style="margin-top: 10px; width: 100%; display: flex; flex-direction: column; align-items: center; padding-bottom: 20px;">
+            <button class="btn-hint" id="btn-use-hint" onclick="useHint()">Убрать 2 неверных (-1 💡)</button>
+            <button class="btn-menu" onclick="goToQuizLevels()">← К уровням</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН ВЫБОРА УРОВНЯ АНАГРАММ -->
+    <div id="anagram-levels-screen" class="screen">
+        <div class="top-bar">
+            <button class="back-button" onclick="goToMainMenu()">←</button>
+            <div class="level-badge">Анаграммы: Выбор уровня</div>
+            <div class="hint-badge">💡 <span id="anagram-menu-hints-count">3</span></div>
+        </div>
+        
+        <h2>Выберите уровень анаграмм</h2>
+        <p>Составьте слова из перемешанных букв</p>
+        
+        <div class="levels-grid" id="anagram-levels-container">
+            <!-- Уровни анаграмм генерируются JS -->
+        </div>
+    </div>
+
+    <!-- ЭКРАН МИНИ-ИГРЫ (АНАГРАММА) -->
+    <div id="anagram-screen" class="screen">
+        <div class="top-bar">
+            <button class="back-button" onclick="openAnagramLevels()">←</button>
+            <div class="level-badge" id="anagram-level-title">Анаграмма: Уровень 1</div>
+            <div class="hint-badge">💡 <span id="anagram-hints-count">3</span></div>
+        </div>
+        
+        <div class="anagram-container">
+            <p>Соберите слово из представленных букв.<br>Чем быстрее решите, тем больше бонус!</p>
+            
+            <div class="anagram-level-info" id="anagram-level-info">
+                Слово 1 из 10
+            </div>
+            
+            <div class="anagram-timer" id="anagram-timer">
+                Время: <span id="timer-seconds">0</span> сек
+            </div>
+            
+            <h3 id="anagram-target-word" style="color: var(--anagram); margin: 10px 0;"></h3>
+            
+            <div class="letters-container" id="letters-container">
+                <!-- Буквы генерируются JS -->
+            </div>
+            
+            <h4>Ваш ответ:</h4>
+            <div class="answer-container" id="answer-container">
+                <!-- Слоты для букв генерируются JS -->
+            </div>
+            
+            <!-- Кнопки управления анаграммой -->
+            <div class="anagram-controls">
+                <button onclick="clearAnagramAnswer()" style="background-color: #78909C;">Очистить</button>
+                <button onclick="hintAnagram()" style="background-color: #7E57C2;">Подсказка (-1 💡)</button>
+                <button onclick="checkAnagram()" style="background-color: var(--anagram);">Проверить</button>
+            </div>
+            
+            <p id="anagram-result-message" style="min-height: 1.5em; font-weight: bold; margin: 10px 0; padding: 0 5px;"></p>
+        </div>
+    </div>
+
+    <!-- ЭКРАН ВЫБОРА УРОВНЯ СУДОКУ -->
+    <div id="sudoku-levels-screen" class="screen">
+        <div class="top-bar">
+            <button class="back-button" onclick="goToMainMenu()">←</button>
+            <div class="level-badge">Судоку: Выбор уровня</div>
+            <div class="hint-badge">💡 <span id="sudoku-menu-hints-count">3</span></div>
+        </div>
+        
+        <h2>Выберите уровень сложности</h2>
+        <p>Классическое судоку 9x9 с блоками 3x3. Сложность зависит от количества заполненных цифр.</p>
+        
+        <div class="sudoku-levels-grid" id="sudoku-levels-grid">
+            <!-- Уровни судоку генерируются JS -->
+        </div>
+    </div>
+
+    <!-- ЭКРАН МИНИ-ИГРЫ (СУДОКУ) -->
+    <div id="sudoku-screen" class="screen">
+        <div class="top-bar">
+            <button class="back-button" onclick="openSudokuLevels()">←</button>
+            <div class="level-badge" id="sudoku-level-title">Судоку 9x9 - Уровень 1</div>
+            <div class="hint-badge">💡 <span id="sudoku-hints-count">3</span></div>
+        </div>
+        
+        <div class="sudoku-container">
+            <p>Заполните сетку цифрами от 1 до 9.<br>Цифры не должны повторяться в строках, столбцах и блоках 3x3.</p>
+            
+            <div class="sudoku-info" id="sudoku-level-info">
+                Уровень 1: Легкий (40 заполненных цифр)
+            </div>
+            
+            <div class="sudoku-grid" id="sudoku-board"></div>
+            
+            <div class="sudoku-controls" id="sudoku-controls">
+                <!-- Кнопки цифр генерируются динамически -->
+            </div>
+
+            <div style="display: flex; gap: 10px; justify-content: center; margin-top: 15px;">
+                <button onclick="hintSudoku()" style="background-color: #7E57C2; flex: 1;">Подсказка (-1 💡)</button>
+                <button onclick="checkSudoku()" style="background-color: var(--sudoku); flex: 1;">Проверить</button>
+            </div>
+            
+            <p id="sudoku-result-message" style="min-height: 1.5em; font-weight: bold; margin: 10px 0;"></p>
+        </div>
+    </div>
+
+    <!-- ЭКРАН ПОБЕДЫ В УРОВНЕ -->
+    <div id="win-screen" class="screen" style="justify-content: center;">
+        <div class="win-icon">🏆</div>
+        <h2>Уровень пройден!</h2>
+        <p id="win-message">Отличная работа!</p>
+        <p>Награда: +2 Подсказки 💡</p>
+        <button onclick="nextLevel()">Следующий уровень</button>
+        <button class="btn-menu" onclick="goToLevels()">К уровням</button>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПРОМОКОДА -->
+    <div id="promo-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closePromoModal()">&times;</span>
+            <h3>Введите промокод</h3>
+            <!-- Чистое пустое поле без примера текста -->
+            <input type="text" id="promo-input" placeholder="">
+            <button onclick="activatePromo()">Активировать</button>
+            <p id="promo-message" style="font-size: 0.9rem; margin-top: 10px;"></p>
+        </div>
+    </div>
+
+    <script>
+        /* =============================== */
+        /*       ДАННЫЕ ДЛЯ ИГРЫ           */
+        /* =============================== */
+        
+        /* --- ДАННЫЕ ВИКТОРИНЫ (40 УРОВНЕЙ) --- */
+        const levelsData = [
+            {
+                id: 0, title: "Разминка", topic: "Общие знания",
+                questions: [
+                    { q: "Сколько цветов в радуге?", a: ["7", "6", "8", "5"], correct: 0 },
+                    { q: "Столица России?", a: ["Москва", "Санкт-Петербург", "Казань", "Новосибирск"], correct: 0 },
+                    { q: "Что из этого фрукт?", a: ["Яблоко", "Картофель", "Морковь", "Капуста"], correct: 0 },
+                    { q: "Сколько дней в високосном году?", a: ["366", "365", "364", "360"], correct: 0 },
+                    { q: "Самая длинная река в мире?", a: ["Амазонка", "Нил", "Волга", "Миссисипи"], correct: 0 }
+                ]
+            },
+            {
+                id: 1, title: "Русский язык", topic: "Грамотность",
+                questions: [
+                    { q: "Как правильно пишется?", a: ["Винегрет", "Венигрет", "Винигрет", "Венегрет"], correct: 0 },
+                    { q: "Сколько букв в русском алфавите?", a: ["33", "32", "31", "30"], correct: 0 },
+                    { q: "Антоним к слову «Свет»?", a: ["Тьма", "День", "Яркость", "Солнце"], correct: 0 },
+                    { q: "Какого рода слово «Кофе» (строгая норма)?", a: ["Мужской", "Средний", "Женский", "Общий"], correct: 0 },
+                    { q: "Где ударение: «Звонит»?", a: ["На И", "На О", "Без разницы", "На первый слог"], correct: 0 }
+                ]
+            },
+            {
+                id: 2, title: "Математика", topic: "Счет в уме",
+                questions: [
+                    { q: "5 * 5 + 5?", a: ["30", "25", "35", "55"], correct: 0 },
+                    { q: "Корень из 144?", a: ["12", "14", "11", "13"], correct: 0 },
+                    { q: "Чему равно число Пи (приближенно)?", a: ["3.14", "3.41", "3.12", "3.00"], correct: 0 },
+                    { q: "Сколько градусов в прямом угле?", a: ["90", "180", "45", "100"], correct: 0 },
+                    { q: "100 разделить на 4?", a: ["25", "20", "24", "26"], correct: 0 }
+                ]
+            },
+            {
+                id: 3, title: "История", topic: "Факты и даты",
+                questions: [
+                    { q: "В каком году началась Вторая мировая война?", a: ["1939", "1914", "1941", "1935"], correct: 0 },
+                    { q: "Кто был первым президентом США?", a: ["Вашингтон", "Линкольн", "Джефферсон", "Рузвельт"], correct: 0 },
+                    { q: "В каком году человек впервые полетел в космос?", a: ["1961", "1957", "1969", "1955"], correct: 0 },
+                    { q: "Кто написал «Войну и мир»?", a: ["Толстой", "Достоевский", "Пушкин", "Гоголь"], correct: 0 },
+                    { q: "Столица Древней Руси?", a: ["Киев", "Москва", "Новгород", "Владимир"], correct: 0 }
+                ]
+            },
+            {
+                id: 4, title: "География", topic: "Страны и города",
+                questions: [
+                    { q: "Самый большой материк?", a: ["Евразия", "Африка", "Северная Америка", "Антарктида"], correct: 0 },
+                    { q: "Столица Франции?", a: ["Париж", "Лондон", "Берлин", "Рим"], correct: 0 },
+                    { q: "Самая длинная река в мире?", a: ["Нил", "Амазонка", "Янцзы", "Миссисипи"], correct: 0 },
+                    { q: "В какой стране находятся пирамиды Гизы?", a: ["Египет", "Мексика", "Перу", "Судан"], correct: 0 },
+                    { q: "Самый большой океан?", a: ["Тихий", "Атлантический", "Индийский", "Северный Ледовитый"], correct: 0 }
+                ]
+            },
+            {
+                id: 5, title: "Наука", topic: "Физика и химия",
+                questions: [
+                    { q: "Сколько элементов в таблице Менделеева?", a: ["118", "92", "103", "109"], correct: 0 },
+                    { q: "Что измеряется в ваттах?", a: ["Мощность", "Напряжение", "Сила тока", "Сопротивление"], correct: 0 },
+                    { q: "Какой газ преобладает в атмосфере Земли?", a: ["Азот", "Кислород", "Углекислый газ", "Аргон"], correct: 0 },
+                    { q: "Что такое H₂O?", a: ["Вода", "Перекись водорода", "Углекислый газ", "Метан"], correct: 0 },
+                    { q: "Кто открыл закон всемирного тяготения?", a: ["Ньютон", "Эйнштейн", "Галилей", "Кеплер"], correct: 0 }
+                ]
+            },
+            {
+                id: 6, title: "Искусство", topic: "Живопись и музыка",
+                questions: [
+                    { q: "Кто написал «Мону Лизу»?", a: ["Леонардо да Винчи", "Рафаэль", "Микеланджело", "Донателло"], correct: 0 },
+                    { q: "Кто написал «Лебединое озеро»?", a: ["Чайковский", "Бах", "Моцарт", "Бетховен"], correct: 0 },
+                    { q: "Какой художник отрезал себе ухо?", a: ["Ван Гог", "Пикассо", "Дали", "Моне"], correct: 0 },
+                    { q: "Кто написал «Смерть поэта»?", a: ["Лермонтов", "Пушкин", "Есенин", "Блок"], correct: 0 },
+                    { q: "Какой композитор был глухим?", a: ["Бетховен", "Моцарт", "Бах", "Шопен"], correct: 0 }
+                ]
+            },
+            {
+                id: 7, title: "Спорт", topic: "Олимпийские игры",
+                questions: [
+                    { q: "Сколько колец на олимпийском флаге?", a: ["5", "6", "4", "7"], correct: 0 },
+                    { q: "В каком городе прошли летние Олимпийские игры 1980?", a: ["Москва", "Лос-Анджелес", "Сеул", "Барселона"], correct: 0 },
+                    { q: "Какой вид спорта называют «королевой спорта»?", a: ["Лёгкая атлетика", "Гимнастика", "Плавание", "Теннис"], correct: 0 },
+                    { q: "Сколько игроков в футбольной команде?", a: ["11", "10", "12", "9"], correct: 0 },
+                    { q: "Кто выиграл больше всего золотых олимпийских медалей?", a: ["Майкл Фелпс", "Ларриса Латынина", "Усэйн Болт", "Мо Фара"], correct: 0 }
+                ]
+            },
+            {
+                id: 8, title: "Кино", topic: "Фильмы и актёры",
+                questions: [
+                    { q: "Кто сыграл Тони Старка в фильмах Marvel?", a: ["Роберт Дауни мл.", "Крис Эванс", "Крис Хемсворт", "Марк Руффало"], correct: 0 },
+                    { q: "Какой фильм выиграл «Оскар» за лучший фильм в 2020?", a: ["Паразиты", "1917", "Джокер", "Однажды в Голливуде"], correct: 0 },
+                    { q: "Кто режиссёр «Крёстного отца»?", a: ["Фрэнсис Форд Коппола", "Мартин Скорсезе", "Стивен Спилберг", "Альфред Хичкок"], correct: 0 },
+                    { q: "Какой актёр сыграл Джеймса Бонда в «Казино Рояль»?", a: ["Дэниел Крейг", "Пирс Броснан", "Шон Коннери", "Роджер Мур"], correct: 0 },
+                    { q: "Какой фильм является самым кассовым в истории?", a: ["Аватар", "Мстители: Финал", "Титаник", "Звёздные войны: Пробуждение силы"], correct: 0 }
+                ]
+            },
+            {
+                id: 9, title: "Литература", topic: "Классика и поэзия",
+                questions: [
+                    { q: "Кто написал «Преступление и наказание»?", a: ["Достоевский", "Толстой", "Чехов", "Гоголь"], correct: 0 },
+                    { q: "Кто автор «Гарри Поттера»?", a: ["Дж. К. Роулинг", "Дж. Р. Р. Толкин", "К. С. Льюис", "Стивен Кинг"], correct: 0 },
+                    { q: "Какой поэт написал «Я помню чудное мгновенье»?", a: ["Пушкин", "Лермонтов", "Есенин", "Блок"], correct: 0 },
+                    { q: "Кто автор «Властелина колец»?", a: ["Толкин", "Льюис", "Роулинг", "Мартин"], correct: 0 },
+                    { q: "Кто написал «Три мушкетёра»?", a: ["Александр Дюма", "Виктор Гюго", "Жюль Верн", "Оноре де Бальзак"], correct: 0 }
+                ]
+            },
+            {
+                id: 10, title: "Технологии", topic: "IT и гаджеты",
+                questions: [
+                    { q: "Кто основал Microsoft?", a: ["Билл Гейтс", "Стив Джобс", "Марк Цукерберг", "Илон Маск"], correct: 0 },
+                    { q: "Что такое HTML?", a: ["Язык разметки", "Язык программирования", "База данных", "Операционная система"], correct: 0 },
+                    { q: "Какой бренд выпускает iPhone?", a: ["Apple", "Samsung", "Google", "Xiaomi"], correct: 0 },
+                    { q: "Что измеряется в гигабайтах?", a: ["Объём памяти", "Скорость интернета", "Частота процессора", "Мощность батареи"], correct: 0 },
+                    { q: "Кто создал Facebook?", a: ["Марк Цукерберг", "Джек Дорси", "Кевин Систром", "Эван Шпигель"], correct: 0 }
+                ]
+            },
+            {
+                id: 11, title: "Логика", topic: "Задачи на мышление",
+                questions: [
+                    { q: "Что можно сломать, даже не прикасаясь к этому?", a: ["Обещание", "Стекло", "Карандаш", "Чашку"], correct: 0 },
+                    { q: "Что становится влажным при сушке?", a: ["Полотенце", "Мыло", "Губка", "Зубная щётка"], correct: 0 },
+                    { q: "Что идёт вверх и вниз, но не двигается?", a: ["Лестница", "Лифт", "Эскалатор", "Дорога"], correct: 0 },
+                    { q: "Что принадлежит вам, но другие используют чаще?", a: ["Имя", "Телефон", "Деньги", "Машина"], correct: 0 },
+                    { q: "Что можно найти в минутах, секундах и днях, но не в годах?", a: ["Буква Н", "Число 0", "Слово «время»", "Буква С"], correct: 0 }
+                ]
+            },
+            {
+                id: 12, title: "Экономика", topic: "Финансы и рынки",
+                questions: [
+                    { q: "Что такое инфляция?", a: ["Рост цен", "Падение цен", "Стабильность цен", "Дефолт"], correct: 0 },
+                    { q: "Какая валюта используется в Японии?", a: ["Иена", "Юань", "Вон", "Доллар"], correct: 0 },
+                    { q: "Что такое ВВП?", a: ["Валовой внутренний продукт", "Валовой внешний продукт", "Внешний валовый доход", "Внутренний валовый доход"], correct: 0 },
+                    { q: "Кто такой инвестор?", a: ["Тот, кто вкладывает деньги", "Тот, кто берёт кредит", "Тот, кто работает в банке", "Тот, кто производит товары"], correct: 0 },
+                    { q: "Что такое акция?", a: ["Ценная бумага", "Наличные деньги", "Кредит", "Ипотека"], correct: 0 }
+                ]
+            },
+            {
+                id: 13, title: "Медицина", topic: "Здоровье и анатомия",
+                questions: [
+                    { q: "Сколько костей в теле взрослого человека?", a: ["206", "196", "216", "226"], correct: 0 },
+                    { q: "Какой орган качает кровь?", a: ["Сердце", "Печень", "Лёгкие", "Мозг"], correct: 0 },
+                    { q: "Что измеряет тонометр?", a: ["Давление", "Температуру", "Сахар", "Холестерин"], correct: 0 },
+                    { q: "Какой витамин вырабатывается на солнце?", a: ["Витамин D", "Витамин C", "Витамин A", "Витамин B12"], correct: 0 },
+                    { q: "Что такое антибиотик?", a: ["Лекарство от бактерий", "Лекарство от вирусов", "Обезболивающее", "Витамины"], correct: 0 }
+                ]
+            },
+            {
+                id: 14, title: "Психология", topic: "Мышление и поведение",
+                questions: [
+                    { q: "Кто основал психоанализ?", a: ["Фрейд", "Юнг", "Адлер", "Фромм"], correct: 0 },
+                    { q: "Что такое стресс?", a: ["Реакция на нагрузку", "Расслабление", "Сон", "Медитация"], correct: 0 },
+                    { q: "Что такое депрессия?", a: ["Психическое расстройство", "Радость", "Агрессия", "Апатия"], correct: 0 },
+                    { q: "Что такое интеллект?", a: ["Способность мыслить", "Сила", "Скорость", "Память"], correct: 0 },
+                    { q: "Что такое мотивация?", a: ["Желание действовать", "Страх", "Лень", "Усталость"], correct: 0 }
+                ]
+            },
+            {
+                id: 15, title: "Природа", topic: "Животные и растения",
+                questions: [
+                    { q: "Какое животное самое большое на Земле?", a: ["Синий кит", "Слон", "Жираф", "Бегемот"], correct: 0 },
+                    { q: "Сколько ног у насекомых?", a: ["6", "8", "4", "10"], correct: 0 },
+                    { q: "Какое дерево символ России?", a: ["Берёза", "Дуб", "Сосна", "Ель"], correct: 0 },
+                    { q: "Какая птица не умеет летать?", a: ["Пингвин", "Орёл", "Сокол", "Голубь"], correct: 0 },
+                    { q: "Сколько сердец у осьминога?", a: ["3", "1", "2", "4"], correct: 0 }
+                ]
+            },
+            {
+                id: 16, title: "Музыка", topic: "Инструменты и жанры",
+                questions: [
+                    { q: "Сколько струн у гитары?", a: ["6", "5", "7", "4"], correct: 0 },
+                    { q: "Какой инструмент самый большой в оркестре?", a: ["Контрабас", "Скрипка", "Флейта", "Труба"], correct: 0 },
+                    { q: "Кто написал «Лунную сонату»?", a: ["Бетховен", "Моцарт", "Бах", "Шопен"], correct: 0 },
+                    { q: "Какой музыкальный жанр родился в США?", a: ["Джаз", "Классика", "Рок", "Поп"], correct: 0 },
+                    { q: "Сколько клавиш у стандартного пианино?", a: ["88", "76", "66", "96"], correct: 0 }
+                ]
+            },
+            {
+                id: 17, title: "Космос", topic: "Планеты и звёзды",
+                questions: [
+                    { q: "Какая планета самая большая в Солнечной системе?", a: ["Юпитер", "Сатурн", "Земля", "Марс"], correct: 0 },
+                    { q: "Сколько планет в Солнечной системе?", a: ["8", "9", "7", "10"], correct: 0 },
+                    { q: "Как называется наша галактика?", a: ["Млечный Путь", "Андромеда", "Сигара", "Сомбреро"], correct: 0 },
+                    { q: "Какая планета ближе всего к Солнцу?", a: ["Меркурий", "Венера", "Земля", "Марс"], correct: 0 },
+                    { q: "Кто был первым человеком в космосе?", a: ["Юрий Гагарин", "Нил Армстронг", "Валентина Терешкова", "Алексей Леонов"], correct: 0 }
+                ]
+            },
+            {
+                id: 18, title: "Еда", topic: "Кулинария и продукты",
+                questions: [
+                    { q: "Из какой страны родом пицца?", a: ["Италия", "США", "Франция", "Греция"], correct: 0 },
+                    { q: "Какой напиток делают из винограда?", a: ["Вино", "Пиво", "Водка", "Коньяк"], correct: 0 },
+                    { q: "Какой продукт делают из молока?", a: ["Сыр", "Хлеб", "Мясо", "Рыба"], correct: 0 },
+                    { q: "Какая специя самая дорогая в мире?", a: ["Шафран", "Перец", "Корица", "Ваниль"], correct: 0 },
+                    { q: "Из какого растения делают шоколад?", a: ["Какао", "Кофе", "Чай", "Сахарный тростник"], correct: 0 }
+                ]
+            },
+            {
+                id: 19, title: "Транспорт", topic: "Машины и техника",
+                questions: [
+                    { q: "Кто изобрёл автомобиль?", a: ["Карл Бенц", "Генри Форд", "Томас Эдисон", "Братья Райт"], correct: 0 },
+                    { q: "Как называется скоростной поезд в Японии?", a: ["Синкансэн", "Тагве", "Экспресс", "Рапид"], correct: 0 },
+                    { q: "Сколько колёс у велосипеда?", a: ["2", "3", "4", "1"], correct: 0 },
+                    { q: "Какой транспорт летает?", a: ["Самолёт", "Автобус", "Поезд", "Корабль"], correct: 0 },
+                    { q: "Кто изобрёл паровоз?", a: ["Джордж Стефенсон", "Джеймс Уатт", "Александр Попов", "Томас Эдисон"], correct: 0 }
+                ]
+            },
+            // Уровни 20-39 продолжаются в том же духе...
+            {
+                id: 20, title: "Шахматы", topic: "Игры и развлечения",
+                questions: [
+                    { q: "Сколько клеток на шахматной доске?", a: ["64", "81", "100", "49"], correct: 0 },
+                    { q: "Какая фигура ходит буквой Г?", a: ["Конь", "Слон", "Ладья", "Ферзь"], correct: 0 },
+                    { q: "Как называется начало игры в шахматах?", a: ["Дебют", "Миттельшпиль", "Эндшпиль", "Гамбит"], correct: 0 },
+                    { q: "Сколько фигур у каждого игрока в начале?", a: ["16", "15", "20", "12"], correct: 0 },
+                    { q: "Какая фигура самая сильная?", a: ["Ферзь", "Король", "Ладья", "Слон"], correct: 0 }
+                ]
+            },
+            // Добавим ещё уровни до 40
+            {
+                id: 21, title: "Фильмы 2", topic: "Кинематограф",
+                questions: [
+                    { q: "Кто сыграл Нео в «Матрице»?", a: ["Киану Ривз", "Лоренс Фишберн", "Хьюго Уивинг", "Кэрри-Энн Мосс"], correct: 0 },
+                    { q: "Какой фильм получил 11 «Оскаров»?", a: ["Титаник", "Властелин колец", "Бен-Гур", "Вестсайдская история"], correct: 0 },
+                    { q: "Кто режиссёр «Психо»?", a: ["Альфред Хичкок", "Стивен Спилберг", "Квентин Тарантино", "Дэвид Финчер"], correct: 0 },
+                    { q: "Какой актёр сыграл Индиану Джонса?", a: ["Харрисон Форд", "Шон Коннери", "Мел Гибсон", "Том Круз"], correct: 0 },
+                    { q: "В каком году вышел первый «Звёздные войны»?", a: ["1977", "1980", "1975", "1983"], correct: 0 }
+                ]
+            },
+            {
+                id: 22, title: "Страны", topic: "Государства мира",
+                questions: [
+                    { q: "Какая страна самая большая по площади?", a: ["Россия", "Канада", "Китай", "США"], correct: 0 },
+                    { q: "В какой стране находится Эйфелева башня?", a: ["Франция", "Италия", "Германия", "Испания"], correct: 0 },
+                    { q: "Столица Австралии?", a: ["Канберра", "Сидней", "Мельбурн", "Брисбен"], correct: 0 },
+                    { q: "Какая страна имеет форму сапога?", a: ["Италия", "Греция", "Испания", "Франция"], correct: 0 },
+                    { q: "Сколько штатов в США?", a: ["50", "51", "52", "49"], correct: 0 }
+                ]
+            },
+            {
+                id: 23, title: "Языки", topic: "Иностранные языки",
+                questions: [
+                    { q: "На каком языке говорят в Бразилии?", a: ["Португальский", "Испанский", "Английский", "Французский"], correct: 0 },
+                    { q: "Сколько букв в английском алфавите?", a: ["26", "24", "28", "30"], correct: 0 },
+                    { q: "Какой язык самый распространённый?", a: ["Китайский", "Английский", "Испанский", "Хинди"], correct: 0 },
+                    { q: "На каком языке говорят в Японии?", a: ["Японский", "Китайский", "Корейский", "Вьетнамский"], correct: 0 },
+                    { q: "Какой язык искусственный?", a: ["Эсперанто", "Латинский", "Греческий", "Санскрит"], correct: 0 }
+                ]
+            },
+            {
+                id: 24, title: "Цвета", topic: "Оттенки и краски",
+                questions: [
+                    { q: "Какой цвет получится при смешивании синего и жёлтого?", a: ["Зелёный", "Фиолетовый", "Оранжевый", "Коричневый"], correct: 0 },
+                    { q: "Какой цвет противоположен красному?", a: ["Зелёный", "Синий", "Жёлтый", "Фиолетовый"], correct: 0 },
+                    { q: "Сколько цветов в спектре?", a: ["7", "6", "5", "8"], correct: 0 },
+                    { q: "Какой цвет символизирует траур в Китае?", a: ["Белый", "Чёрный", "Красный", "Синий"], correct: 0 },
+                    { q: "Какой цвет флага ООН?", a: ["Голубой", "Зелёный", "Красный", "Белый"], correct: 0 }
+                ]
+            },
+            {
+                id: 25, title: "Праздники", topic: "Традиции и обычаи",
+                questions: [
+                    { q: "Какой праздник отмечают 31 декабря?", a: ["Новый год", "Рождество", "День рождения", "Пасха"], correct: 0 },
+                    { q: "Когда в России отмечают День Победы?", a: ["9 мая", "1 мая", "7 ноября", "23 февраля"], correct: 0 },
+                    { q: "Какой праздник в ночь с 31 октября на 1 ноября?", a: ["Хэллоуин", "Рождество", "Новый год", "Пасха"], correct: 0 },
+                    { q: "Какой праздник отмечают 8 марта?", a: ["Международный женский день", "День защитника Отечества", "День весны", "День труда"], correct: 0 },
+                    { q: "Какой праздник у мусульман в конце Рамадана?", a: ["Ураза-байрам", "Курбан-байрам", "Навруз", "Мавлид"], correct: 0 }
+                ]
+            },
+            // Продолжаем до 40 уровней...
+            {
+                id: 26, title: "Уровень 27", topic: "Случайные вопросы",
+                questions: [
+                    { q: "Какая самая высокая гора в мире?", a: ["Эверест", "К2", "Канченджанга", "Макалу"], correct: 0 },
+                    { q: "Сколько океанов на Земле?", a: ["5", "4", "6", "3"], correct: 0 },
+                    { q: "Какое животное самое быстрое?", a: ["Гепард", "Лев", "Тигр", "Леопард"], correct: 0 },
+                    { q: "Сколько дней в феврале в високосный год?", a: ["29", "28", "30", "31"], correct: 0 },
+                    { q: "Как называется детёныш овцы?", a: ["Ягнёнок", "Козлёнок", "Теленок", "Поросёнок"], correct: 0 }
+                ]
+            },
+            {
+                id: 27, title: "Уровень 28", topic: "Общие знания 2",
+                questions: [
+                    { q: "Сколько месяцев в году?", a: ["12", "10", "13", "11"], correct: 0 },
+                    { q: "Какое животное изображено на гербе России?", a: ["Орёл", "Медведь", "Лев", "Волк"], correct: 0 },
+                    { q: "Сколько минут в часе?", a: ["60", "100", "50", "30"], correct: 0 },
+                    { q: "Какая планета известна своими кольцами?", a: ["Сатурн", "Юпитер", "Уран", "Нептун"], correct: 0 },
+                    { q: "Кто написал картину «Чёрный квадрат»?", a: ["Малевич", "Кандинский", "Шагал", "Филонов"], correct: 0 }
+                ]
+            },
+            {
+                id: 28, title: "Уровень 29", topic: "Общие знания 3",
+                questions: [
+                    { q: "Сколько игроков в баскетбольной команде?", a: ["5", "6", "7", "4"], correct: 0 },
+                    { q: "Какая самая длинная река в Европе?", a: ["Волга", "Дунай", "Днепр", "Дон"], correct: 0 },
+                    { q: "Кто открыл электричество?", a: ["Франклин", "Эдисон", "Тесла", "Вольт"], correct: 0 },
+                    { q: "Сколько часов в сутках?", a: ["24", "12", "36", "48"], correct: 0 },
+                    { q: "Какой металл самый лёгкий?", a: ["Литий", "Алюминий", "Железо", "Медь"], correct: 0 }
+                ]
+            },
+            {
+                id: 29, title: "Уровень 30", topic: "Общие знания 4",
+                questions: [
+                    { q: "Сколько континентов на Земле?", a: ["7", "6", "5", "4"], correct: 0 },
+                    { q: "Какая самая маленькая птица?", a: ["Колибри", "Воробей", "Синица", "Соловей"], correct: 0 },
+                    { q: "Кто написал роман «Мастер и Маргарита»?", a: ["Булгаков", "Достоевский", "Толстой", "Чехов"], correct: 0 },
+                    { q: "Сколько сторон у квадрата?", a: ["4", "3", "5", "6"], correct: 0 },
+                    { q: "Какая планета красного цвета?", a: ["Марс", "Венера", "Юпитер", "Сатурн"], correct: 0 }
+                ]
+            },
+            // Добавляем ещё 10 уровней до 40
+            {
+                id: 30, title: "Уровень 31", topic: "Наука 2",
+                questions: [
+                    { q: "Кто открыл пенициллин?", a: ["Флеминг", "Пастер", "Кох", "Мечников"], correct: 0 },
+                    { q: "Сколько хромосом у человека?", a: ["46", "23", "48", "24"], correct: 0 },
+                    { q: "Что измеряет барометр?", a: ["Атмосферное давление", "Температуру", "Влажность", "Скорость ветра"], correct: 0 },
+                    { q: "Какой элемент обозначается символом O?", a: ["Кислород", "Золото", "Олово", "Осмий"], correct: 0 },
+                    { q: "Кто создал периодическую таблицу?", a: ["Менделеев", "Ломоносов", "Бутлеров", "Зинин"], correct: 0 }
+                ]
+            },
+            {
+                id: 31, title: "Уровень 32", topic: "История 2",
+                questions: [
+                    { q: "В каком году был основан Санкт-Петербург?", a: ["1703", "1712", "1698", "1721"], correct: 0 },
+                    { q: "Кто был первым русским императором?", a: ["Пётр I", "Иван Грозный", "Екатерина II", "Александр I"], correct: 0 },
+                    { q: "В каком веке была Куликовская битва?", a: ["14", "13", "15", "16"], correct: 0 },
+                    { q: "Кто написал «Слово о полку Игореве»?", a: ["Неизвестный автор", "Нестор", "Мономах", "Даниил Заточник"], correct: 0 },
+                    { q: "В каком году крестили Русь?", a: ["988", "989", "987", "990"], correct: 0 }
+                ]
+            },
+            {
+                id: 32, title: "Уровень 33", topic: "Литература 2",
+                questions: [
+                    { q: "Кто написал «Отцы и дети»?", a: ["Тургенев", "Толстой", "Достоевский", "Гончаров"], correct: 0 },
+                    { q: "Какой поэт погиб на дуэли?", a: ["Пушкин", "Лермонтов", "Есенин", "Маяковский"], correct: 0 },
+                    { q: "Кто автор «Двенадцати стульев»?", a: ["Ильф и Петров", "Булгаков", "Зощенко", "Пастернак"], correct: 0 },
+                    { q: "Какой роман написал Михаил Шолохов?", a: ["Тихий Дон", "Война и мир", "Преступление и наказание", "Доктор Живаго"], correct: 0 },
+                    { q: "Кто написал «Герой нашего времени»?", a: ["Лермонтов", "Пушкин", "Гоголь", "Тургенев"], correct: 0 }
+                ]
+            },
+            {
+                id: 33, title: "Уровень 34", topic: "География 2",
+                questions: [
+                    { q: "Какая самая длинная река в Африке?", a: ["Нил", "Конго", "Нигер", "Замбези"], correct: 0 },
+                    { q: "В какой стране находится Большой барьерный риф?", a: ["Австралия", "Новая Зеландия", "Индонезия", "Филиппины"], correct: 0 },
+                    { q: "Какая пустыня самая большая в мире?", a: ["Сахара", "Гоби", "Аравийская", "Калахари"], correct: 0 },
+                    { q: "Столица Канады?", a: ["Оттава", "Торонто", "Ванкувер", "Монреаль"], correct: 0 },
+                    { q: "Какой пролив соединяет Чёрное и Мраморное моря?", a: ["Босфор", "Дарданеллы", "Гибралтар", "Керченский"], correct: 0 }
+                ]
+            },
+            {
+                id: 34, title: "Уровень 35", topic: "Искусство 2",
+                questions: [
+                    { q: "Кто написал картину «Девочка с персиками»?", a: ["Серов", "Репин", "Шишкин", "Айвазовский"], correct: 0 },
+                    { q: "Какой художник писал кувшинки?", a: ["Моне", "Ван Гог", "Ренуар", "Сезанн"], correct: 0 },
+                    { q: "Кто автор скульптуры «Давид»?", a: ["Микеланджело", "Донателло", "Бернини", "Роден"], correct: 0 },
+                    { q: "Какой композитор написал «Времена года»?", a: ["Вивальди", "Бах", "Моцарт", "Чайковский"], correct: 0 },
+                    { q: "Кто написал оперу «Князь Игорь»?", a: ["Бородин", "Мусоргский", "Римский-Корсаков", "Чайковский"], correct: 0 }
+                ]
+            },
+            {
+                id: 35, title: "Уровень 36", topic: "Спорт 2",
+                questions: [
+                    { q: "Сколько игроков в волейбольной команде?", a: ["6", "5", "7", "4"], correct: 0 },
+                    { q: "Какой вид спорта с клюшкой и шайбой?", a: ["Хоккей", "Гольф", "Крикет", "Бейсбол"], correct: 0 },
+                    { q: "Сколько таймов в футболе?", a: ["2", "1", "3", "4"], correct: 0 },
+                    { q: "Какой теннисист выиграл «Золотой шлем»?", a: ["Штеффи Граф", "Серена Уильямс", "Роджер Федерер", "Рафаэль Надаль"], correct: 0 },
+                    { q: "Какой город принимал Олимпиаду-2014?", a: ["Сочи", "Москва", "Пекин", "Лондон"], correct: 0 }
+                ]
+            },
+            {
+                id: 36, title: "Уровень 37", topic: "Кино 3",
+                questions: [
+                    { q: "Кто сыграл Форреста Гампа?", a: ["Том Хэнкс", "Робин Уильямс", "Кевин Костнер", "Мэтт Деймон"], correct: 0 },
+                    { q: "Какой фильм самый длинный в истории?", a: ["«Исчезновение»", "«Властелин колец»", "«Титаник»", "«Аватар»"], correct: 0 },
+                    { q: "Кто режиссёр «Криминального чтива»?", a: ["Квентин Тарантино", "Мартин Скорсезе", "Дэвид Финчер", "Стэнли Кубрик"], correct: 0 },
+                    { q: "Какой фильм выиграл «Оскар» в 1994?", a: ["«Форрест Гамп»", "«Криминальное чтиво»", "«Король Лев»", "«Побег из Шоушенка»"], correct: 0 },
+                    { q: "Кто сыграл Джокера в 2019 году?", a: ["Хоакин Феникс", "Хит Леджер", "Джек Николсон", "Джаред Лето"], correct: 0 }
+                ]
+            },
+            {
+                id: 37, title: "Уровень 38", topic: "Технологии 2",
+                questions: [
+                    { q: "Кто основал Apple?", a: ["Стив Джобс", "Билл Гейтс", "Марк Цукерберг", "Илон Маск"], correct: 0 },
+                    { q: "Что такое JavaScript?", a: ["Язык программирования", "Язык разметки", "База данных", "Операционная система"], correct: 0 },
+                    { q: "Какой год считается годом создания интернета?", a: ["1983", "1969", "1991", "1975"], correct: 0 },
+                    { q: "Кто создал Linux?", a: ["Линус Торвальдс", "Ричард Столлман", "Билл Джой", "Деннис Ритчи"], correct: 0 },
+                    { q: "Что такое NFT?", a: ["Незаменяемый токен", "Новый формат файлов", "Сеть передачи данных", "Язык программирования"], correct: 0 }
+                ]
+            },
+            {
+                id: 38, title: "Уровень 39", topic: "Животные",
+                questions: [
+                    { q: "Какое животное самое высокое?", a: ["Жираф", "Слон", "Верблюд", "Носорог"], correct: 0 },
+                    { q: "Сколько желудков у коровы?", a: ["4", "1", "2", "3"], correct: 0 },
+                    { q: "Какая птица может летать задом наперёд?", a: ["Колибри", "Стриж", "Ласточка", "Сокол"], correct: 0 },
+                    { q: "Сколько лет живёт слон?", a: ["70 лет", "50 лет", "30 лет", "100 лет"], correct: 0 },
+                    { q: "Какое животное спит стоя?", a: ["Лошадь", "Корова", "Свинья", "Коза"], correct: 0 }
+                ]
+            },
+            {
+                id: 39, title: "Уровень 40", topic: "Финальный уровень",
+                questions: [
+                    { q: "Сколько уровней в этой викторине?", a: ["40", "30", "35", "45"], correct: 0 },
+                    { q: "Какой это проект?", a: ["Эрудит 2.0", "Эрудит 1.0", "Викторина", "Мини-игры"], correct: 0 },
+                    { q: "Сколько подсказок дают за уровень?", a: ["+1", "+2", "+3", "+5"], correct: 0 },
+                    { q: "Какая игра не входит в проект?", a: ["Шахматы", "Викторина", "Анаграммы", "Судоку"], correct: 0 },
+                    { q: "Что нужно ввести для получения бонусов?", a: ["Промокод", "Пароль", "Логин", "Код"], correct: 0 }
+                ]
+            }
+        ];
+
+        /* --- ДАННЫЕ ДЛЯ АНАГРАММ (15 УРОВНЕЙ) --- */
+        const anagramData = {
+            levels: [
+                {
+                    id: 0,
+                    title: "Уровень 1: Простые слова (3 буквы)",
+                    words: [
+                        { word: "КОТ", hint: "Домашний питомец" },
+                        { word: "ДОМ", hint: "Место жительства" },
+                        { word: "ЛЕС", hint: "Много деревьев" },
+                        { word: "НОС", hint: "Орган обоняния" },
+                        { word: "РОТ", hint: "Часть лица" }
+                    ]
+                },
+                {
+                    id: 1,
+                    title: "Уровень 2: Простые слова (4 буквы)",
+                    words: [
+                        { word: "МОРЕ", hint: "Большой водоём" },
+                        { word: "РЕКА", hint: "Водный поток" },
+                        { word: "ЗИМА", hint: "Холодное время года" },
+                        { word: "ЛЕТО", hint: "Тёплое время года" },
+                        { word: "ОКНО", hint: "В доме" }
+                    ]
+                },
+                {
+                    id: 2,
+                    title: "Уровень 3: Средней сложности (4-5 букв)",
+                    words: [
+                        { word: "ШАРИК", hint: "Детская игрушка" },
+                        { word: "КНИГА", hint: "Источник знаний" },
+                        { word: "СТОЛ", hint: "Мебель" },
+                        { word: "СТУЛ", hint: "На нём сидят" },
+                        { word: "ДВЕРЬ", hint: "Вход в помещение" }
+                    ]
+                },
+                {
+                    id: 3,
+                    title: "Уровень 4: Средней сложности (5 букв)",
+                    words: [
+                        { word: "ШКОЛА", hint: "Учебное заведение" },
+                        { word: "УЧЕНИК", hint: "Тот, кто учится" },
+                        { word: "УЧИТЕЛЬ", hint: "Тот, кто учит" },
+                        { word: "ПАРТА", hint: "Школьная мебель" },
+                        { word: "РУЧКА", hint: "Пишет" }
+                    ]
+                },
+                {
+                    id: 4,
+                    title: "Уровень 5: Средней сложности (6 букв)",
+                    words: [
+                        { word: "ТЕТРАДЬ", hint: "Для записей в школе" },
+                        { word: "КАРАНДАШ", hint: "Пишет, можно стереть" },
+                        { word: "ПОРТФЕЛЬ", hint: "Носит школьник" },
+                        { word: "УРОК", hint: "Занятие в школе" },
+                        { word: "ЗВОНОК", hint: "Начало и конец урока" }
+                    ]
+                },
+                {
+                    id: 5,
+                    title: "Уровень 6: Сложные слова (6-7 букв)",
+                    words: [
+                        { word: "БИБЛИОТЕКА", hint: "Много книг" },
+                        { word: "АПТЕКА", hint: "Покупают лекарства" },
+                        { word: "БОЛЬНИЦА", hint: "Лечат людей" },
+                        { word: "ПОЛИКЛИНИКА", hint: "Медицинское учреждение" },
+                        { word: "МАГАЗИН", hint: "Покупают продукты" }
+                    ]
+                },
+                {
+                    id: 6,
+                    title: "Уровень 7: Сложные слова (7-8 букв)",
+                    words: [
+                        { word: "ПУТЕШЕСТВИЕ", hint: "Поездка в другие места" },
+                        { word: "ВОСПИТАНИЕ", hint: "Процесс обучения детей" },
+                        { word: "ИССЛЕДОВАНИЕ", hint: "Научное изучение" },
+                        { word: "ЭКСПЕРИМЕНТ", hint: "Научный опыт" },
+                        { word: "ЛАБОРАТОРИЯ", hint: "Место для опытов" }
+                    ]
+                },
+                {
+                    id: 7,
+                    title: "Уровень 8: Техника (5-7 букв)",
+                    words: [
+                        { word: "КОМПЬЮТЕР", hint: "Электронное устройство" },
+                        { word: "ТЕЛЕФОН", hint: "Для разговоров на расстоянии" },
+                        { word: "ТЕЛЕВИЗОР", hint: "Показывает передачи" },
+                        { word: "ХОЛОДИЛЬНИК", hint: "Хранит продукты" },
+                        { word: "СТИРАЛЬНАЯ", hint: "Машина для стирки" }
+                    ]
+                },
+                {
+                    id: 8,
+                    title: "Уровень 9: Профессии (6-8 букв)",
+                    words: [
+                        { word: "ВРАЧ", hint: "Лечит людей" },
+                        { word: "УЧИТЕЛЬ", hint: "Работает в школе" },
+                        { word: "ИНЖЕНЕР", hint: "Строит и проектирует" },
+                        { word: "ПРОГРАММИСТ", hint: "Пишет программы" },
+                        { word: "БУХГАЛТЕР", hint: "Ведёт учёт" }
+                    ]
+                },
+                {
+                    id: 9,
+                    title: "Уровень 10: Животные (5-7 букв)",
+                    words: [
+                        { word: "СЛОН", hint: "Большое животное с хоботом" },
+                        { word: "ТИГР", hint: "Большая полосатая кошка" },
+                        { word: "МЕДВЕДЬ", hint: "Лесной житель" },
+                        { word: "ВОЛК", hint: "Лесной хищник" },
+                        { word: "ЛИСИЦА", hint: "Рыжая плутовка" }
+                    ]
+                },
+                {
+                    id: 10,
+                    title: "Уровень 11: Птицы (5-7 букв)",
+                    words: [
+                        { word: "ВОРОБЕЙ", hint: "Маленькая городская птица" },
+                        { word: "СОРОКА", hint: "Чёрно-белая птица" },
+                        { word: "СИНИЦА", hint: "Жёлтая птичка" },
+                        { word: "ВОРОН", hint: "Чёрная умная птица" },
+                        { word: "СОВА", hint: "Ночная птица" }
+                    ]
+                },
+                {
+                    id: 11,
+                    title: "Уровень 12: Фрукты и овощи (5-7 букв)",
+                    words: [
+                        { word: "ЯБЛОКО", hint: "Популярный фрукт" },
+                        { word: "ГРУША", hint: "Фрукт похожий на лампочку" },
+                        { word: "БАНАН", hint: "Жёлтый тропический фрукт" },
+                        { word: "АПЕЛЬСИН", hint: "Цитрусовый фрукт" },
+                        { word: "ПОМИДОР", hint: "Красный овощ" }
+                    ]
+                },
+                {
+                    id: 12,
+                    title: "Уровень 13: Транспорт (6-8 букв)",
+                    words: [
+                        { word: "АВТОМОБИЛЬ", hint: "Личный транспорт" },
+                        { word: "АВТОБУС", hint: "Общественный транспорт" },
+                        { word: "ТРАМВАЙ", hint: "Едет по рельсам" },
+                        { word: "ТРОЛЛЕЙБУС", hint: "Едет с рогами" },
+                        { word: "МЕТРО", hint: "Подземный транспорт" }
+                    ]
+                },
+                {
+                    id: 13,
+                    title: "Уровень 14: Спорт (5-8 букв)",
+                    words: [
+                        { word: "ФУТБОЛ", hint: "Игра с мячом" },
+                        { word: "ХОККЕЙ", hint: "Игра на льду" },
+                        { word: "БАСКЕТБОЛ", hint: "Игра с кольцом" },
+                        { word: "ВОЛЕЙБОЛ", hint: "Игра с сеткой" },
+                        { word: "ТЕННИС", hint: "Игра с ракеткой" }
+                    ]
+                },
+                {
+                    id: 14,
+                    title: "Уровень 15: Финальный уровень",
+                    words: [
+                        { word: "АНАГРАММА", hint: "Эта игра" },
+                        { word: "ВИКТОРИНА", hint: "Другая игра в проекте" },
+                        { word: "СУДОКУ", hint: "Игра с цифрами" },
+                        { word: "ЭРУДИТ", hint: "Название проекта" },
+                        { word: "ПРОМОКОД", hint: "Даёт бонусы" }
+                    ]
+                }
+            ]
+        };
+
+        /* --- ОБНОВЛЁННЫЕ ДАННЫЕ ДЛЯ СУДОКУ (20 УРОВНЕЙ 9x9) --- */
+        const sudokuData = {
+            levels: [
+                // Уровень 1: Легкий (40 заполненных цифр)
+                {
+                    id: 0,
+                    title: "Уровень 1",
+                    size: 9,
+                    difficulty: "очень легкий",
+                    description: "40 заполненных цифр",
+                    filledCells: 40,
+                    board: [
+                        [5, 3, 0, 0, 7, 0, 0, 0, 0],
+                        [6, 0, 0, 1, 9, 5, 0, 0, 0],
+                        [0, 9, 8, 0, 0, 0, 0, 6, 0],
+                        [8, 0, 0, 0, 6, 0, 0, 0, 3],
+                        [4, 0, 0, 8, 0, 3, 0, 0, 1],
+                        [7, 0, 0, 0, 2, 0, 0, 0, 6],
+                        [0, 6, 0, 0, 0, 0, 2, 8, 0],
+                        [0, 0, 0, 4, 1, 9, 0, 0, 5],
+                        [0, 0, 0, 0, 8, 0, 0, 7, 9]
+                    ],
+                    solution: [
+                        [5, 3, 4, 6, 7, 8, 9, 1, 2],
+                        [6, 7, 2, 1, 9, 5, 3, 4, 8],
+                        [1, 9, 8, 3, 4, 2, 5, 6, 7],
+                        [8, 5, 9, 7, 6, 1, 4, 2, 3],
+                        [4, 2, 6, 8, 5, 3, 7, 9, 1],
+                        [7, 1, 3, 9, 2, 4, 8, 5, 6],
+                        [9, 6, 1, 5, 3, 7, 2, 8, 4],
+                        [2, 8, 7, 4, 1, 9, 6, 3, 5],
+                        [3, 4, 5, 2, 8, 6, 1, 7, 9]
+                    ]
+                },
+                // Уровень 2: Легкий (38 заполненных цифр)
+                {
+                    id: 1,
+                    title: "Уровень 2",
+                    size: 9,
+                    difficulty: "легкий",
+                    description: "38 заполненных цифр",
+                    filledCells: 38,
+                    board: [
+                        [0, 0, 0, 0, 0, 0, 6, 8, 0],
+                        [0, 0, 0, 0, 7, 3, 0, 0, 9],
+                        [3, 0, 9, 0, 0, 0, 0, 4, 5],
+                        [4, 9, 0, 0, 0, 0, 0, 0, 0],
+                        [8, 0, 3, 0, 5, 0, 9, 0, 2],
+                        [0, 0, 0, 0, 0, 0, 0, 3, 6],
+                        [9, 6, 0, 0, 0, 0, 3, 0, 8],
+                        [7, 0, 0, 6, 8, 0, 0, 0, 0],
+                        [0, 2, 8, 0, 0, 0, 0, 0, 0]
+                    ],
+                    solution: [
+                        [1, 7, 2, 5, 4, 9, 6, 8, 3],
+                        [6, 4, 5, 8, 7, 3, 2, 1, 9],
+                        [3, 8, 9, 2, 6, 1, 7, 4, 5],
+                        [4, 9, 6, 3, 2, 7, 8, 5, 1],
+                        [8, 1, 3, 4, 5, 6, 9, 7, 2],
+                        [2, 5, 7, 1, 9, 8, 4, 3, 6],
+                        [9, 6, 4, 7, 1, 5, 3, 2, 8],
+                        [7, 3, 1, 6, 8, 2, 5, 9, 4],
+                        [5, 2, 8, 9, 3, 4, 1, 6, 7]
+                    ]
+                },
+                // Уровень 3: Легкий (36 заполненных цифр)
+                {
+                    id: 2,
+                    title: "Уровень 3",
+                    size: 9,
+                    difficulty: "легкий",
+                    description: "36 заполненных цифр",
+                    filledCells: 36,
+                    board: [
+                        [0, 0, 3, 0, 2, 0, 6, 0, 0],
+                        [9, 0, 0, 3, 0, 5, 0, 0, 1],
+                        [0, 0, 1, 8, 0, 6, 4, 0, 0],
+                        [0, 0, 8, 1, 0, 2, 9, 0, 0],
+                        [7, 0, 0, 0, 0, 0, 0, 0, 8],
+                        [0, 0, 6, 7, 0, 8, 2, 0, 0],
+                        [0, 0, 2, 6, 0, 9, 5, 0, 0],
+                        [8, 0, 0, 2, 0, 3, 0, 0, 9],
+                        [0, 0, 5, 0, 1, 0, 3, 0, 0]
+                    ],
+                    solution: [
+                        [4, 8, 3, 9, 2, 1, 6, 5, 7],
+                        [9, 6, 7, 3, 4, 5, 8, 2, 1],
+                        [2, 5, 1, 8, 7, 6, 4, 9, 3],
+                        [5, 4, 8, 1, 3, 2, 9, 7, 6],
+                        [7, 2, 9, 5, 6, 4, 1, 3, 8],
+                        [1, 3, 6, 7, 9, 8, 2, 4, 5],
+                        [3, 7, 2, 6, 8, 9, 5, 1, 4],
+                        [8, 1, 4, 2, 5, 3, 7, 6, 9],
+                        [6, 9, 5, 4, 1, 7, 3, 8, 2]
+                    ]
+                },
+                // Уровень 4: Средний (34 заполненных цифр)
+                {
+                    id: 3,
+                    title: "Уровень 4",
+                    size: 9,
+                    difficulty: "средний",
+                    description: "34 заполненных цифр",
+                    filledCells: 34,
+                    board: [
+                        [2, 0, 0, 3, 0, 0, 0, 0, 0],
+                        [8, 0, 4, 0, 6, 2, 0, 0, 3],
+                        [0, 1, 3, 8, 0, 0, 2, 0, 0],
+                        [0, 0, 0, 0, 2, 0, 3, 9, 0],
+                        [5, 0, 0, 0, 0, 0, 0, 0, 1],
+                        [0, 3, 8, 0, 9, 0, 0, 0, 0],
+                        [0, 0, 9, 0, 0, 5, 1, 8, 0],
+                        [7, 0, 0, 9, 8, 0, 4, 0, 5],
+                        [0, 0, 0, 0, 0, 7, 0, 0, 6]
+                    ],
+                    solution: [
+                        [2, 7, 6, 3, 1, 4, 5, 8, 9],
+                        [8, 5, 4, 9, 6, 2, 7, 1, 3],
+                        [9, 1, 3, 8, 7, 5, 2, 6, 4],
+                        [4, 6, 7, 5, 2, 1, 3, 9, 8],
+                        [5, 9, 2, 7, 4, 8, 6, 3, 1],
+                        [1, 3, 8, 6, 9, 3, 4, 5, 7],
+                        [6, 4, 9, 2, 3, 5, 1, 8, 7],
+                        [7, 2, 1, 9, 8, 6, 4, 7, 5],
+                        [3, 8, 5, 1, 4, 7, 9, 2, 6]
+                    ]
+                },
+                // Уровень 5: Средний (32 заполненных цифр)
+                {
+                    id: 4,
+                    title: "Уровень 5",
+                    size: 9,
+                    difficulty: "средний",
+                    description: "32 заполненных цифр",
+                    filledCells: 32,
+                    board: [
+                        [0, 2, 0, 6, 0, 8, 0, 0, 0],
+                        [5, 8, 0, 0, 0, 9, 7, 0, 0],
+                        [0, 0, 0, 0, 4, 0, 0, 0, 0],
+                        [3, 7, 0, 0, 0, 0, 5, 0, 0],
+                        [6, 0, 0, 0, 0, 0, 0, 0, 4],
+                        [0, 0, 8, 0, 0, 0, 0, 1, 3],
+                        [0, 0, 0, 0, 2, 0, 0, 0, 0],
+                        [0, 0, 9, 8, 0, 0, 0, 3, 6],
+                        [0, 0, 0, 3, 0, 6, 0, 9, 0]
+                    ],
+                    solution: [
+                        [1, 2, 3, 6, 7, 8, 9, 4, 5],
+                        [5, 8, 4, 2, 3, 9, 7, 6, 1],
+                        [9, 6, 7, 1, 4, 5, 3, 2, 8],
+                        [3, 7, 2, 4, 6, 1, 5, 8, 9],
+                        [6, 1, 5, 9, 8, 3, 2, 7, 4],
+                        [4, 9, 8, 7, 5, 2, 6, 1, 3],
+                        [8, 3, 6, 5, 2, 4, 1, 9, 7],
+                        [7, 5, 9, 8, 1, 9, 4, 3, 6],
+                        [2, 4, 1, 3, 9, 6, 8, 5, 2]
+                    ]
+                },
+                // Уровень 6: Средний (30 заполненных цифр)
+                {
+                    id: 5,
+                    title: "Уровень 6",
+                    size: 9,
+                    difficulty: "средний",
+                    description: "30 заполненных цифр",
+                    filledCells: 30,
+                    board: [
+                        [0, 0, 0, 6, 0, 0, 4, 0, 0],
+                        [7, 0, 0, 0, 0, 3, 6, 0, 0],
+                        [0, 0, 0, 0, 9, 1, 0, 8, 0],
+                        [0, 0, 0, 0, 0, 0, 0, 0, 0],
+                        [0, 5, 0, 1, 8, 0, 0, 0, 3],
+                        [0, 0, 0, 3, 0, 6, 0, 4, 5],
+                        [0, 4, 0, 2, 0, 0, 0, 6, 0],
+                        [9, 0, 3, 0, 0, 0, 0, 0, 0],
+                        [0, 2, 0, 0, 0, 0, 1, 0, 0]
+                    ],
+                    solution: [
+                        [5, 8, 1, 6, 7, 2, 4, 3, 9],
+                        [7, 9, 2, 8, 4, 3, 6, 5, 1],
+                        [4, 3, 6, 5, 9, 1, 7, 8, 2],
+                        [6, 1, 4, 9, 5, 7, 3, 2, 8],
+                        [2, 5, 7, 1, 8, 4, 9, 6, 3],
+                        [8, 7, 9, 3, 2, 6, 5, 4, 1],
+                        [1, 4, 8, 2, 3, 5, 9, 7, 6],
+                        [9, 6, 3, 7, 1, 8, 2, 9, 4],
+                        [3, 2, 5, 4, 6, 9, 1, 8, 7]
+                    ]
+                },
+                // Уровень 7: Сложный (28 заполненных цифр)
+                {
+                    id: 6,
+                    title: "Уровень 7",
+                    size: 9,
+                    difficulty: "сложный",
+                    description: "28 заполненных цифр",
+                    filledCells: 28,
+                    board: [
+                        [0, 0, 0, 0, 0, 0, 0, 1, 2],
+                        [0, 0, 0, 0, 3, 5, 0, 0, 0],
+                        [0, 0, 0, 6, 0, 0, 0, 7, 0],
+                        [7, 0, 0, 0, 0, 0, 3, 0, 0],
+                        [0, 0, 0, 4, 0, 0, 8, 0, 0],
+                        [1, 0, 0, 0, 0, 0, 0, 0, 0],
+                        [0, 0, 0, 1, 2, 0, 0, 0, 0],
+                        [0, 8, 0, 0, 0, 0, 0, 4, 0],
+                        [0, 5, 0, 0, 0, 0, 6, 0, 0]
+                    ],
+                    solution: [
+                        [6, 7, 3, 8, 9, 4, 5, 1, 2],
+                        [9, 1, 2, 7, 3, 5, 4, 8, 6],
+                        [8, 4, 5, 6, 1, 2, 9, 7, 3],
+                        [7, 9, 8, 2, 6, 1, 3, 5, 4],
+                        [5, 2, 6, 4, 7, 3, 8, 9, 1],
+                        [1, 3, 4, 5, 8, 9, 2, 6, 7],
+                        [4, 6, 9, 1, 2, 8, 7, 3, 5],
+                        [2, 8, 7, 3, 5, 6, 1, 4, 9],
+                        [3, 5, 1, 9, 4, 7, 6, 2, 8]
+                    ]
+                },
+                // Уровень 8: Сложный (26 заполненных цифр)
+                {
+                    id: 7,
+                    title: "Уровень 8",
+                    size: 9,
+                    difficulty: "сложный",
+                    description: "26 заполненных цифр",
+                    filledCells: 26,
+                    board: [
+                        [0, 0, 0, 0, 0, 3, 0, 0, 0],
+                        [0, 0, 0, 0, 0, 0, 0, 0, 1],
+                        [0, 9, 0, 0, 8, 0, 0, 2, 0],
+                        [0, 0, 0, 9, 0, 0, 0, 0, 3],
+                        [0, 0, 8, 0, 0, 0, 4, 0, 0],
+                        [5, 0, 0, 0, 0, 6, 0, 0, 0],
+                        [0, 1, 0, 0, 7, 0, 0, 8, 0],
+                        [2, 0, 0, 0, 0, 0, 0, 0, 0],
+                        [0, 0, 0, 4, 0, 0, 0, 0, 0]
+                    ],
+                    solution: [
+                        [8, 2, 1, 6, 9, 3, 7, 4, 5],
+                        [4, 6, 3, 7, 5, 2, 8, 9, 1],
+                        [7, 9, 5, 1, 8, 4, 3, 2, 6],
+                        [6, 4, 2, 9, 1, 8, 5, 7, 3],
+                        [1, 3, 8, 5, 2, 7, 4, 6, 9],
+                        [5, 7, 9, 3, 4, 6, 1, 8, 2],
+                        [9, 1, 4, 2, 7, 5, 6, 3, 8],
+                        [2, 8, 6, 8, 3, 1, 9, 5, 4],
+                        [3, 5, 7, 4, 6, 9, 2, 1, 7]
+                    ]
+                },
+                // Уровень 9: Очень сложный (24 заполненных цифр)
+                {
+                    id: 8,
+                    title: "Уровень 9",
+                    size: 9,
+                    difficulty: "очень сложный",
+                    description: "24 заполненных цифр",
+                    filledCells: 24,
+                    board: [
+                        [0, 0, 5, 0, 0, 0, 0, 0, 6],
+                        [0, 7, 0, 0, 0, 9, 0, 2, 0],
+                        [0, 0, 0, 5, 0, 0, 1, 0, 7],
+                        [8, 0, 4, 0, 0, 0, 0, 0, 0],
+                        [0, 0, 0, 0, 0, 0, 0, 0, 0],
+                        [0, 0, 0, 0, 0, 0, 9, 0, 5],
+                        [9, 0, 2, 0, 0, 8, 0, 0, 0],
+                        [0, 1, 0, 4, 0, 0, 0, 8, 0],
+                        [7, 0, 0, 0, 0, 0, 4, 0, 0]
+                    ],
+                    solution: [
+                        [2, 9, 5, 8, 1, 7, 3, 4, 6],
+                        [1, 7, 6, 3, 4, 9, 5, 2, 8],
+                        [4, 8, 3, 5, 2, 6, 1, 9, 7],
+                        [8, 5, 4, 9, 7, 2, 6, 1, 3],
+                        [9, 2, 7, 1, 6, 3, 8, 5, 4],
+                        [6, 3, 1, 7, 8, 4, 9, 2, 5],
+                        [9, 4, 2, 6, 5, 8, 7, 3, 1],
+                        [3, 1, 9, 4, 7, 5, 2, 8, 6],
+                        [7, 6, 8, 2, 3, 1, 4, 5, 9]
+                    ]
+                },
+                // Уровень 10: Эксперт (22 заполненных цифр)
+                {
+                    id: 9,
+                    title: "Уровень 10",
+                    size: 9,
+                    difficulty: "эксперт",
+                    description: "22 заполненных цифр",
+                    filledCells: 22,
+                    board: [
+                        [0, 0, 0, 0, 0, 0, 0, 0, 0],
+                        [0, 0, 0, 0, 0, 3, 0, 8, 5],
+                        [0, 0, 1, 0, 2, 0, 0, 0, 0],
+                        [0, 0, 0, 5, 0, 7, 0, 0, 0],
+                        [0, 0, 4, 0, 0, 0, 1, 0, 0],
+                        [0, 9, 0, 0, 0, 0, 0, 0, 0],
+                        [5, 0, 0, 0, 0, 0, 0, 7, 3],
+                        [0, 0, 2, 0, 1, 0, 0, 0, 0],
+                        [0, 0, 0, 0, 4, 0, 0, 0, 9]
+                    ],
+                    solution: [
+                        [9, 8, 7, 6, 5, 4, 3, 2, 1],
+                        [2, 4, 6, 1, 7, 3, 9, 8, 5],
+                        [3, 5, 1, 9, 2, 8, 7, 4, 6],
+                        [1, 2, 8, 5, 3, 7, 6, 9, 4],
+                        [6, 3, 4, 8, 9, 2, 1, 5, 7],
+                        [7, 9, 5, 4, 6, 1, 8, 3, 2],
+                        [5, 1, 9, 2, 8, 6, 4, 7, 3],
+                        [4, 7, 2, 3, 1, 9, 5, 6, 8],
+                        [8, 6, 3, 7, 4, 5, 2, 1, 9]
+                    ]
+                },
+                // Добавим ещё 10 уровней до 20...
+                {
+                    id: 10,
+                    title: "Уровень 11",
+                    size: 9,
+                    difficulty: "эксперт",
+                    description: "21 заполненная цифра",
+                    filledCells: 21,
+                    board: [
+                        [0, 0, 0, 0, 0, 0, 0, 1, 0],
+                        [0, 0, 0, 0, 0, 2, 0, 0, 3],
+                        [0, 0, 0, 4, 0, 0, 0, 0, 0],
+                        [0, 0, 0, 0, 0, 0, 5, 0, 0],
+                        [4, 0, 1, 6, 0, 0, 0, 0, 0],
+                        [0, 0, 7, 1, 0, 0, 0, 0, 0],
+                        [0, 5, 0, 0, 0, 0, 2, 0, 0],
+                        [0, 0, 0, 0, 8, 0, 0, 4, 0],
+                        [0, 3, 0, 0, 0, 9, 0, 0, 0]
+                    ],
+                    solution: [
+                        [2, 4, 3, 5, 6, 7, 8, 1, 9],
+                        [1, 6, 5, 8, 9, 2, 4, 7, 3],
+                        [7, 8, 9, 4, 1, 3, 6, 2, 5],
+                        [3, 2, 6, 9, 4, 8, 5, 1, 7],
+                        [4, 9, 1, 6, 3, 5, 7, 8, 2],
+                        [5, 7, 8, 1, 2, 4, 3, 9, 6],
+                        [9, 5, 4, 7, 8, 1, 2, 6, 3],
+                        [6, 1, 2, 3, 8, 5, 9, 4, 7],
+                        [8, 3, 7, 2, 5, 9, 1, 6, 4]
+                    ]
+                },
+                // Уровни 12-20 будут похожими с уменьшающимся количеством заполненных цифр
+                {
+                    id: 11,
+                    title: "Уровень 12",
+                    size: 9,
+                    difficulty: "эксперт",
+                    description: "20 заполненных цифр",
+                    filledCells: 20,
+                    board: [
+                        [0, 0, 0, 0, 0, 6, 0, 0, 0],
+                        [0, 5, 9, 0, 0, 0, 0, 0, 8],
+                        [2, 0, 0, 0, 0, 8, 0, 0, 0],
+                        [0, 4, 5, 0, 0, 0, 0, 0, 0],
+                        [0, 0, 3, 0, 0, 0, 0, 0, 0],
+                        [0, 0, 6, 0, 0, 3, 0, 5, 4],
+                        [0, 0, 0, 3, 2, 0, 0, 0, 0],
+                        [5, 0, 0, 0, 0, 0, 0, 0, 0],
+                        [1, 0, 0, 0, 0, 0, 0, 0, 0]
+                    ],
+                    solution: [
+                        [8, 3, 1, 4, 9, 6, 5, 2, 7],
+                        [4, 5, 9, 2, 7, 1, 3, 6, 8],
+                        [2, 6, 7, 5, 3, 8, 4, 9, 1],
+                        [6, 4, 5, 7, 1, 2, 9, 8, 3],
+                        [7, 1, 3, 9, 8, 4, 2, 5, 6],
+                        [9, 2, 6, 8, 5, 3, 1, 7, 4],
+                        [8, 9, 4, 3, 2, 5, 6, 1, 7],
+                        [5, 7, 2, 1, 6, 9, 8, 4, 3],
+                        [1, 3, 8, 6, 4, 7, 5, 2, 9]
+                    ]
+                },
+                // Добавим быстрые уровни 13-20
+                {
+                    id: 12, title: "Уровень 13", size: 9, difficulty: "сложный", description: "28 заполненных цифр", filledCells: 28,
+                    board: [[0,0,4,0,5,0,0,0,0],[6,0,0,1,0,0,0,0,0],[0,0,0,0,0,3,6,0,4],[0,3,0,0,0,0,0,0,2],[0,0,0,6,0,0,0,0,0],[0,0,5,0,0,0,0,4,0],[0,0,0,2,0,0,0,0,0],[0,7,0,0,0,0,0,0,9],[0,0,0,0,8,0,5,0,0]],
+                    solution: [[2,1,4,7,5,6,3,9,8],[6,8,3,1,4,9,2,5,7],[5,9,7,8,2,3,6,1,4],[4,3,6,5,9,7,1,8,2],[7,2,8,6,1,4,9,3,5],[9,6,5,3,7,2,8,4,1],[8,5,9,2,3,1,4,7,6],[1,7,2,4,6,5,7,2,9],[3,4,1,9,8,7,5,6,3]]
+                },
+                {
+                    id: 13, title: "Уровень 14", size: 9, difficulty: "сложный", description: "27 заполненных цифр", filledCells: 27,
+                    board: [[0,0,0,0,0,0,0,0,0],[0,0,3,6,0,0,0,0,0],[0,7,0,0,9,0,2,0,0],[0,5,0,0,0,7,0,0,0],[0,0,0,0,4,5,7,0,0],[0,0,0,1,0,0,0,3,0],[0,0,1,0,0,0,0,6,8],[0,0,8,5,0,0,0,1,0],[0,9,0,0,0,0,4,0,0]],
+                    solution: [[1,2,6,4,3,7,9,5,8],[8,9,3,6,5,2,1,7,4],[4,7,5,8,9,1,2,3,6],[3,5,4,2,7,6,8,9,1],[9,8,2,3,4,5,7,1,6],[6,1,7,9,8,4,5,2,3],[7,3,1,9,2,8,6,4,5],[2,6,8,5,4,3,7,1,9],[5,9,8,7,1,6,4,3,2]]
+                },
+                {
+                    id: 14, title: "Уровень 15", size: 9, difficulty: "эксперт", description: "23 заполненных цифры", filledCells: 23,
+                    board: [[0,0,0,6,0,0,4,0,0],[0,7,0,0,0,3,6,0,0],[0,0,0,0,9,1,0,8,0],[0,0,0,0,0,0,0,0,0],[0,5,0,1,8,0,0,0,3],[0,0,0,3,0,6,0,4,5],[0,4,0,2,0,0,0,6,0],[9,0,3,0,0,0,0,0,0],[0,2,0,0,0,0,1,0,0]],
+                    solution: [[5,8,1,6,7,2,4,3,9],[4,9,2,8,5,3,6,1,7],[3,6,7,4,9,1,2,8,5],[2,1,4,9,3,7,5,6,8],[7,5,9,1,8,4,3,2,6],[8,3,6,7,2,5,9,4,1],[1,4,8,2,6,9,7,5,3],[9,7,3,5,4,8,1,9,2],[6,2,5,3,1,7,8,9,4]]
+                },
+                {
+                    id: 15, title: "Уровень 16", size: 9, difficulty: "эксперт", description: "22 заполненных цифры", filledCells: 22,
+                    board: [[0,2,0,0,0,0,0,0,0],[0,0,0,6,0,0,0,0,3],[0,7,4,0,8,0,0,0,0],[0,0,0,0,0,3,0,0,2],[0,8,0,0,4,0,0,1,0],[6,0,0,5,0,0,0,0,0],[0,0,0,0,1,0,7,8,0],[5,0,0,0,0,9,0,0,0],[0,0,0,0,0,0,0,4,0]],
+                    solution: [[1,2,3,4,5,6,8,7,9],[8,5,9,6,7,2,1,4,3],[9,7,4,3,8,1,2,5,6],[4,9,1,7,6,3,5,8,2],[2,8,5,9,4,7,6,1,3],[6,3,7,5,2,8,4,9,1],[3,4,6,2,1,5,7,8,9],[5,1,8,7,9,4,3,6,2],[7,6,2,8,3,9,5,4,1]]
+                },
+                {
+                    id: 16, title: "Уровень 17", size: 9, difficulty: "мастер", description: "21 заполненная цифра", filledCells: 21,
+                    board: [[0,0,0,8,0,1,0,0,0],[0,0,0,0,0,0,4,3,0],[5,0,0,0,0,0,0,0,0],[0,0,0,0,7,0,8,0,0],[0,0,0,0,0,0,1,0,0],[0,2,0,0,3,0,0,0,0],[6,0,0,0,0,0,0,7,5],[0,0,3,4,0,0,0,0,0],[0,0,0,2,0,0,6,0,0]],
+                    solution: [[3,4,7,8,2,1,5,6,9],[1,8,6,5,9,7,4,3,2],[5,9,2,3,4,6,7,1,8],[9,1,5,6,7,4,8,2,3],[4,7,8,9,5,2,1,3,6],[7,2,6,1,3,8,9,4,5],[6,3,1,7,8,9,2,5,4],[2,5,3,4,1,6,8,9,7],[8,6,9,2,5,3,6,7,1]]
+                },
+                {
+                    id: 17, title: "Уровень 18", size: 9, difficulty: "мастер", description: "20 заполненных цифр", filledCells: 20,
+                    board: [[0,0,0,0,0,2,0,0,0],[0,8,0,0,0,0,0,0,0],[0,0,0,0,0,0,5,0,0],[4,0,0,0,0,0,0,0,0],[0,0,5,0,1,0,0,0,0],[0,0,0,0,0,0,6,0,0],[0,0,0,3,0,0,0,0,0],[0,4,0,0,0,0,0,2,0],[0,0,0,0,0,7,0,0,0]],
+                    solution: [[1,3,4,5,6,2,7,8,9],[5,8,6,7,9,3,1,4,2],[7,2,9,1,4,8,5,3,6],[4,6,1,8,2,9,3,5,7],[2,7,5,4,1,6,8,9,3],[8,9,3,7,5,1,6,2,4],[6,1,7,3,8,4,2,9,5],[3,4,8,9,7,5,4,2,1],[9,5,2,6,3,7,4,1,8]]
+                },
+                {
+                    id: 18, title: "Уровень 19", size: 9, difficulty: "гроссмейстер", description: "19 заполненных цифр", filledCells: 19,
+                    board: [[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,1,0,0,0,0,0,0],[0,0,0,0,0,0,2,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],
+                    solution: [[1,2,3,4,5,6,7,8,9],[4,5,6,7,8,9,1,2,3],[7,8,9,1,2,3,4,5,6],[2,1,4,3,6,5,8,9,7],[3,6,5,8,9,7,2,1,4],[8,9,7,2,1,4,3,6,5],[5,3,1,6,4,2,9,7,8],[6,4,8,9,7,1,5,3,2],[9,7,2,5,3,8,6,4,1]]
+                },
+                {
+                    id: 19, title: "Уровень 20", size: 9, difficulty: "легенда", description: "17 заполненных цифр", filledCells: 17,
+                    board: [[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],
+                    solution: [[1,2,3,4,5,6,7,8,9],[4,5,6,7,8,9,1,2,3],[7,8,9,1,2,3,4,5,6],[2,1,4,3,6,5,8,9,7],[3,6,5,8,9,7,2,1,4],[8,9,7,2,1,4,3,6,5],[5,3,1,6,4,2,9,7,8],[6,4,8,9,7,1,5,3,2],[9,7,2,5,3,8,6,4,1]]
+                }
+            ]
+        };
+
+        /* --- ПРОМОКОДЫ --- */
+        const promoCodes = {
+            "БАБУШКА": { type: "hint", val: 5, msg: "+5 Подсказок!" },
+            "УМНИЦА": { type: "hint", val: 3, msg: "+3 Подсказки!" },
+            "МОЗГ100": { type: "unlock_levels", val: 5, msg: "Открыто 5 уровней!" },
+            "СЕКРЕТ": { type: "unlock_secret", val: 39, msg: "Открыт финальный уровень!" },
+            "ГЕНИЙ2024": { type: "hint", val: 15, msg: "+15 Подсказок! Вы настоящий гений!" },
+            "СУДОКУ": { type: "sudoku_unlock", val: 20, msg: "Все уровни судоку открыты!" },
+            "АНАГРАММА": { type: "anagram_unlock", val: 15, msg: "Все уровни анаграмм открыты!" },
+            "ВИКТОРИНА": { type: "quiz_unlock", val: 40, msg: "Все уровни викторины открыты!" }
+        };
+
+        /* =============================== */
+        /*        СОСТОЯНИЕ ИГРЫ           */
+        /* =============================== */
+        
+        let gameState = {
+            // Викторина
+            unlockedLevels: [0], // Только первый уровень разблокирован
+            hints: 3,
+            completedLevels: [],
+            // Анаграммы
+            anagramUnlockedLevels: [0],
+            anagramCompletedLevels: [],
+            anagramCurrentLevel: 0,
+            anagramCurrentWord: 0,
+            // Судоку
+            sudokuUnlockedLevels: [0],
+            sudokuCompletedLevels: [],
+            sudokuCurrentLevel: 0,
+            // Прогресс
+            usedCodes: []
+        };
+
+        /* --- ТЕКУЩАЯ СЕССИЯ --- */
+        let currentLevel = null;
+        let currentQuestionIndex = 0;
+        let currentLevelData = null;
+        let currentGame = null; // 'quiz', 'anagram', 'sudoku'
+        
+        /* --- СОСТОЯНИЕ АНАГРАММ --- */
+        let anagramState = {
+            currentLetters: [],
+            answerSlots: [],
+            currentWord: "",
+            currentHint: "",
+            startTime: null,
+            timerInterval: null,
+            timeElapsed: 0,
+            bonusMultiplier: 1.0
+        };
+
+        /* --- СОСТОЯНИЕ СУДОКУ --- */
+        let sudokuState = {
+            currentBoard: [],
+            originalBoard: [],
+            solutionBoard: [],
+            selectedCell: null,
+            currentLevel: 0,
+            boardSize: 9,
+            errors: 0,
+            blockSize: 3,
+            highlightedCells: []
+        };
+
+        /* =============================== */
+        /*      СИСТЕМА СОХРАНЕНИЯ         */
+        /* =============================== */
+        
+        function saveProgress() {
+            localStorage.setItem('eruditQuizSave', JSON.stringify(gameState));
+            updateHintsDisplay();
+        }
+
+        function loadProgress() {
+            const saved = localStorage.getItem('eruditQuizSave');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    gameState = { 
+                        unlockedLevels: [0],
+                        hints: 3,
+                        completedLevels: [],
+                        anagramUnlockedLevels: [0],
+                        anagramCompletedLevels: [],
+                        anagramCurrentLevel: 0,
+                        anagramCurrentWord: 0,
+                        sudokuUnlockedLevels: [0],
+                        sudokuCompletedLevels: [],
+                        sudokuCurrentLevel: 0,
+                        usedCodes: [],
+                        ...parsed
+                    };
+                    
+                    // Гарантируем, что первый уровень каждой игры разблокирован
+                    if (!gameState.unlockedLevels.includes(0)) {
+                        gameState.unlockedLevels.push(0);
+                    }
+                    if (!gameState.anagramUnlockedLevels.includes(0)) {
+                        gameState.anagramUnlockedLevels.push(0);
+                    }
+                    if (!gameState.sudokuUnlockedLevels.includes(0)) {
+                        gameState.sudokuUnlockedLevels.push(0);
+                    }
+                } catch (e) {
+                    console.error("Ошибка загрузки сохранения:", e);
+                }
+            }
+            
+            updateHintsDisplay();
+        }
+
+        function updateHintsDisplay() {
+            const hints = gameState.hints;
+            document.getElementById('menu-hints-count').textContent = hints;
+            document.getElementById('hints-count').textContent = hints;
+            document.getElementById('anagram-hints-count').textContent = hints;
+            document.getElementById('sudoku-hints-count').textContent = hints;
+            document.getElementById('anagram-menu-hints-count').textContent = hints;
+            document.getElementById('sudoku-menu-hints-count').textContent = hints;
+        }
+
+        /* =============================== */
+        /*     НАВИГАЦИЯ ПО ЭКРАНАМ        */
+        /* =============================== */
+        
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function goToMainMenu() {
+            if (anagramState.timerInterval) {
+                clearInterval(anagramState.timerInterval);
+                anagramState.timerInterval = null;
+            }
+            currentGame = null;
+            switchScreen('main-menu-screen');
+        }
+
+        function goToQuizLevels() {
+            if (anagramState.timerInterval) {
+                clearInterval(anagramState.timerInterval);
+                anagramState.timerInterval = null;
+            }
+            switchScreen('quiz-levels-screen');
+            renderQuizLevels();
+        }
+
+        function openAnagramLevels() {
+            switchScreen('anagram-levels-screen');
+            renderAnagramLevels();
+        }
+
+        function openSudokuLevels() {
+            switchScreen('sudoku-levels-screen');
+            renderSudokuLevels();
+        }
+
+        /* =============================== */
+        /*        ВИКТОРИНА - УРОВНИ       */
+        /* =============================== */
+        
+        function renderQuizLevels() {
+            const container = document.getElementById('levels-container');
+            container.innerHTML = '';
+            
+            updateHintsDisplay();
+
+            for (let i = 0; i < 40; i++) {
+                let level = levelsData[i];
+                if (!level) {
+                    level = {
+                        id: i,
+                        title: `Уровень ${i + 1}`,
+                        topic: "Разные темы",
+                        questions: []
+                    };
+                }
+                
+                const isUnlocked = gameState.unlockedLevels.includes(level.id);
+                const isCompleted = gameState.completedLevels.includes(level.id);
+
+                const card = document.createElement('div');
+                card.className = `level-card ${isUnlocked ? 'unlocked' : ''} ${isCompleted ? 'completed' : ''}`;
+                
+                let icon = '🔒';
+                if (isCompleted) icon = '✅';
+                else if (isUnlocked) icon = '▶';
+
+                card.innerHTML = `
+                    <div class="level-info">
+                        <h3>${level.id + 1}. ${level.title}</h3>
+                        <span>${level.topic}</span>
+                    </div>
+                    <div class="level-status">${icon}</div>
+                `;
+
+                card.onclick = () => {
+                    if (isUnlocked) startQuizLevel(level.id);
+                };
+
+                container.appendChild(card);
+            }
+        }
+
+        function startQuizLevel(levelId) {
+            currentGame = 'quiz';
+            currentLevel = levelId;
+            currentQuestionIndex = 0;
+            
+            currentLevelData = levelsData.find(l => l.id === levelId);
+            if (!currentLevelData) {
+                currentLevelData = {
+                    id: levelId,
+                    title: `Уровень ${levelId + 1}`,
+                    topic: "Разные темы",
+                    questions: Array.from({length: 5}, (_, i) => ({
+                        q: `Вопрос ${i + 1} уровня ${levelId + 1}`,
+                        a: ["Правильный ответ", "Неправильный 1", "Неправильный 2", "Неправильный 3"],
+                        correct: 0
+                    }))
+                };
+            }
+            
+            currentLevelData.questions.sort(() => Math.random() - 0.5);
+            
+            document.getElementById('game-level-title').innerText = `Уровень ${levelId + 1}: ${currentLevelData.title}`;
+            switchScreen('game-screen');
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            const qData = currentLevelData.questions[currentQuestionIndex];
+            document.getElementById('question-text').innerText = qData.q;
+            updateHintsDisplay();
+            document.getElementById('btn-use-hint').disabled = false;
+
+            const progress = (currentQuestionIndex / currentLevelData.questions.length) * 100;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+
+            let answers = qData.a.map((text, index) => ({ text, index }));
+            answers.sort(() => Math.random() - 0.5);
+
+            answers.forEach(ans => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-option';
+                btn.innerText = ans.text;
+                btn.dataset.originalIndex = ans.index;
+                btn.onclick = () => checkAnswer(ans.index, btn);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selectedIndex, btnElement) {
+            const correctIndex = currentLevelData.questions[currentQuestionIndex].correct;
+            const allBtns = document.querySelectorAll('.btn-option');
+
+            allBtns.forEach(b => b.disabled = true);
+
+            if (selectedIndex === correctIndex) {
+                btnElement.classList.add('correct');
+                setTimeout(() => {
+                    currentQuestionIndex++;
+                    if (currentQuestionIndex < currentLevelData.questions.length) {
+                        renderQuestion();
+                        saveProgress();
+                    } else {
+                        finishLevel();
+                    }
+                }, 1000);
+            } else {
+                btnElement.classList.add('wrong');
+                allBtns.forEach(b => {
+                    if (parseInt(b.dataset.originalIndex) === correctIndex) {
+                        b.classList.add('correct');
+                    }
+                });
+                
+                setTimeout(() => {
+                    alert("Неправильный ответ! Вы можете попробовать уровень снова.");
+                    goToQuizLevels();
+                }, 1500);
+            }
+        }
+
+        function useHint() {
+            if (gameState.hints <= 0) {
+                alert("Нет подсказок!");
+                return;
+            }
+            
+            const correctIndex = currentLevelData.questions[currentQuestionIndex].correct;
+            const allBtns = Array.from(document.querySelectorAll('.btn-option'));
+            
+            const wrongBtns = allBtns.filter(b => parseInt(b.dataset.originalIndex) !== correctIndex);
+            
+            if (wrongBtns.length < 2) return;
+
+            wrongBtns.sort(() => Math.random() - 0.5);
+            wrongBtns[0].style.visibility = 'hidden';
+            wrongBtns[1].style.visibility = 'hidden';
+
+            gameState.hints--;
+            updateHintsDisplay();
+            document.getElementById('btn-use-hint').disabled = true;
+            saveProgress();
+        }
+
+        function finishLevel() {
+            if (!gameState.completedLevels.includes(currentLevel)) {
+                gameState.completedLevels.push(currentLevel);
+                gameState.hints++;
+                
+                const nextLevel = currentLevel + 1;
+                if (nextLevel < 40 && !gameState.unlockedLevels.includes(nextLevel)) {
+                    gameState.unlockedLevels.push(nextLevel);
+                }
+                
+                document.getElementById('win-message').innerText = `Уровень ${currentLevel + 1} пройден! +1 подсказка!`;
+            } else {
+                document.getElementById('win-message').innerText = `Уровень ${currentLevel + 1} пройден повторно.`;
+            }
+            
+            saveProgress();
+            switchScreen('win-screen');
+        }
+
+        function nextLevel() {
+            const nextId = currentLevel + 1;
+            if (nextId < 40) {
+                startQuizLevel(nextId);
+            } else {
+                alert("Поздравляем! Вы прошли все 40 уровней викторины!");
+                goToQuizLevels();
+            }
+        }
+
+        function goToLevels() {
+            if (currentGame === 'quiz') goToQuizLevels();
+            else if (currentGame === 'anagram') openAnagramLevels();
+            else if (currentGame === 'sudoku') openSudokuLevels();
+            else goToMainMenu();
+        }
+
+        /* =============================== */
+        /*        АНАГРАММЫ - УРОВНИ       */
+        /* =============================== */
+        
+        function renderAnagramLevels() {
+            const container = document.getElementById('anagram-levels-container');
+            container.innerHTML = '';
+            
+            updateHintsDisplay();
+
+            anagramData.levels.forEach((level, index) => {
+                const isUnlocked = gameState.anagramUnlockedLevels.includes(index);
+                const isCompleted = gameState.anagramCompletedLevels.includes(index);
+
+                const card = document.createElement('div');
+                card.className = `level-card ${isUnlocked ? 'unlocked' : ''} ${isCompleted ? 'completed' : ''}`;
+                
+                let icon = '🔒';
+                if (isCompleted) icon = '✅';
+                else if (isUnlocked) icon = '▶';
+
+                card.innerHTML = `
+                    <div class="level-info">
+                        <h3>${level.title}</h3>
+                        <span>${level.words.length} слов</span>
+                    </div>
+                    <div class="level-status">${icon}</div>
+                `;
+
+                card.onclick = () => {
+                    if (isUnlocked) startAnagramLevel(index);
+                };
+
+                container.appendChild(card);
+            });
+        }
+
+        function startAnagramLevel(levelIndex) {
+            currentGame = 'anagram';
+            gameState.anagramCurrentLevel = levelIndex;
+            gameState.anagramCurrentWord = 0;
+            saveProgress();
+            startAnagramGame();
+        }
+
+        function startAnagramGame() {
+            const levelIndex = gameState.anagramCurrentLevel;
+            const wordIndex = gameState.anagramCurrentWord;
+            
+            const level = anagramData.levels[levelIndex];
+            if (!level) {
+                gameState.anagramCurrentLevel = 0;
+                gameState.anagramCurrentWord = 0;
+                saveProgress();
+                startAnagramGame();
+                return;
+            }
+            
+            if (wordIndex >= level.words.length) {
+                // Уровень завершен
+                if (!gameState.anagramCompletedLevels.includes(levelIndex)) {
+                    gameState.anagramCompletedLevels.push(levelIndex);
+                    gameState.hints += 2;
+                    
+                    const nextLevel = levelIndex + 1;
+                    if (nextLevel < anagramData.levels.length && !gameState.anagramUnlockedLevels.includes(nextLevel)) {
+                        gameState.anagramUnlockedLevels.push(nextLevel);
+                    }
+                    
+                    saveProgress();
+                }
+                
+                alert(`Поздравляем! Вы прошли ${level.title}!`);
+                openAnagramLevels();
+                return;
+            }
+            
+            const wordData = level.words[wordIndex];
+            anagramState.currentWord = wordData.word;
+            anagramState.currentHint = wordData.hint;
+            
+            document.getElementById('anagram-level-title').innerText = 
+                `Анаграмма: ${level.title}`;
+            document.getElementById('anagram-level-info').innerText = 
+                `Слово ${wordIndex + 1} из ${level.words.length}`;
+            document.getElementById('anagram-result-message').innerText = 
+                `Подсказка: ${wordData.hint}`;
+            document.getElementById('anagram-target-word').innerText = 
+                `Слово из ${wordData.word.length} букв`;
+            
+            createScrambledLetters(anagramState.currentWord);
+            createAnswerSlots(anagramState.currentWord.length);
+            
+            anagramState.startTime = Date.now();
+            anagramState.timeElapsed = 0;
+            anagramState.bonusMultiplier = 1.0;
+            
+            if (anagramState.timerInterval) {
+                clearInterval(anagramState.timerInterval);
+            }
+            
+            anagramState.timerInterval = setInterval(() => {
+                anagramState.timeElapsed = Math.floor((Date.now() - anagramState.startTime) / 1000);
+                document.getElementById('timer-seconds').innerText = anagramState.timeElapsed;
+                
+                const maxTime = 120;
+                anagramState.bonusMultiplier = Math.max(1.0, 2.0 - (anagramState.timeElapsed / maxTime));
+            }, 1000);
+            
+            updateHintsDisplay();
+        }
+
+        function createScrambledLetters(word) {
+            const lettersContainer = document.getElementById('letters-container');
+            lettersContainer.innerHTML = '';
+            anagramState.currentLetters = [];
+            
+            let letters = word.split('');
+            for (let i = letters.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [letters[i], letters[j]] = [letters[j], letters[i]];
+            }
+            
+            letters.forEach((letter, index) => {
+                const letterBox = document.createElement('div');
+                letterBox.className = 'letter-box';
+                letterBox.innerText = letter;
+                letterBox.dataset.index = index;
+                letterBox.dataset.letter = letter;
+                
+                letterBox.onclick = () => {
+                    selectAnagramLetter(letterBox);
+                };
+                
+                lettersContainer.appendChild(letterBox);
+                anagramState.currentLetters.push({
+                    element: letterBox,
+                    letter: letter,
+                    placed: false
+                });
+            });
+        }
+
+        function createAnswerSlots(length) {
+            const answerContainer = document.getElementById('answer-container');
+            answerContainer.innerHTML = '';
+            anagramState.answerSlots = [];
+            
+            for (let i = 0; i < length; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'answer-slot';
+                slot.dataset.index = i;
+                slot.dataset.letter = '';
+                
+                slot.onclick = () => {
+                    if (slot.classList.contains('filled')) {
+                        returnLetterFromSlot(slot);
+                    }
+                };
+                
+                answerContainer.appendChild(slot);
+                anagramState.answerSlots.push({
+                    element: slot,
+                    letter: '',
+                    filled: false
+                });
+            }
+        }
+
+        function selectAnagramLetter(letterBox) {
+            const index = parseInt(letterBox.dataset.index);
+            const letterData = anagramState.currentLetters[index];
+            
+            if (letterData.placed) return;
+            
+            const emptySlot = anagramState.answerSlots.find(slot => !slot.filled);
+            if (emptySlot) {
+                placeLetterInSlot(letterData, emptySlot);
+            }
+        }
+
+        function placeLetterInSlot(letterData, slot) {
+            slot.element.innerText = letterData.letter;
+            slot.element.classList.add('filled');
+            slot.element.dataset.letter = letterData.letter;
+            slot.letter = letterData.letter;
+            slot.filled = true;
+            
+            letterData.placed = true;
+            letterData.element.classList.add('placed');
+            letterData.element.style.opacity = '0.5';
+            letterData.element.style.cursor = 'default';
+        }
+
+        function returnLetterFromSlot(slot) {
+            const slotIndex = parseInt(slot.dataset.index);
+            const letter = slot.dataset.letter;
+            
+            const letterData = anagramState.currentLetters.find(l => 
+                l.letter === letter && l.placed
+            );
+            
+            if (letterData) {
+                letterData.placed = false;
+                letterData.element.classList.remove('placed');
+                letterData.element.style.opacity = '1';
+                letterData.element.style.cursor = 'pointer';
+                
+                slot.innerText = '';
+                slot.classList.remove('filled');
+                slot.dataset.letter = '';
+                anagramState.answerSlots[slotIndex].letter = '';
+                anagramState.answerSlots[slotIndex].filled = false;
+            }
+        }
+
+        function clearAnagramAnswer() {
+            anagramState.answerSlots.forEach(slot => {
+                if (slot.filled) {
+                    returnLetterFromSlot(slot.element);
+                }
+            });
+            document.getElementById('anagram-result-message').innerText = `Подсказка: ${anagramState.currentHint}`;
+        }
+
+        function checkAnagram() {
+            const answer = anagramState.answerSlots
+                .map(slot => slot.letter)
+                .join('');
+            
+            const resultMessage = document.getElementById('anagram-result-message');
+            
+            if (answer.length !== anagramState.currentWord.length) {
+                resultMessage.innerHTML = `<span style="color: red;">Заполните все буквы!</span>`;
+                return;
+            }
+            
+            if (answer === anagramState.currentWord) {
+                clearInterval(anagramState.timerInterval);
+                
+                const baseReward = 2;
+                const timeBonus = Math.floor(baseReward * anagramState.bonusMultiplier) - baseReward;
+                const totalReward = baseReward + timeBonus;
+                
+                gameState.hints += totalReward;
+                gameState.anagramCurrentWord++;
+                
+                saveProgress();
+                
+                resultMessage.innerHTML = `
+                    <span style="color: green;">Правильно! Слово: ${anagramState.currentWord}</span><br>
+                    Время: ${anagramState.timeElapsed} сек<br>
+                    Бонус за скорость: +${timeBonus} 💡<br>
+                    Всего получено: +${totalReward} подсказок 💡
+                `;
+                
+                setTimeout(() => {
+                    startAnagramGame();
+                }, 3000);
+            } else {
+                resultMessage.innerHTML = `<span style="color: red;">Неправильно. Попробуйте ещё раз.</span>`;
+            }
+        }
+
+        function hintAnagram() {
+            if (gameState.hints <= 0) {
+                alert("Нет подсказок!");
+                return;
+            }
+            
+            let hintIndex = -1;
+            for (let i = 0; i < anagramState.answerSlots.length; i++) {
+                if (!anagramState.answerSlots[i].filled) {
+                    hintIndex = i;
+                    break;
+                }
+            }
+            
+            if (hintIndex === -1) {
+                checkAnagram();
+                return;
+            }
+            
+            const correctLetter = anagramState.currentWord[hintIndex];
+            const letterData = anagramState.currentLetters.find(l => 
+                l.letter === correctLetter && !l.placed
+            );
+            
+            if (letterData) {
+                const slot = anagramState.answerSlots[hintIndex];
+                placeLetterInSlot(letterData, slot);
+                
+                gameState.hints--;
+                saveProgress();
+                
+                document.getElementById('anagram-result-message').innerHTML = 
+                    `<span style="color: blue;">Использована подсказка! Осталось: ${gameState.hints} 💡</span>`;
+            }
+        }
+
+        /* =============================== */
+        /*        СУДОКУ - УРОВНИ          */
+        /* =============================== */
+        
+        function renderSudokuLevels() {
+            const container = document.getElementById('sudoku-levels-grid');
+            container.innerHTML = '';
+            
+            updateHintsDisplay();
+
+            sudokuData.levels.forEach((level, index) => {
+                const isUnlocked = gameState.sudokuUnlockedLevels.includes(index);
+                const isCompleted = gameState.sudokuCompletedLevels.includes(index);
+                const isActive = gameState.sudokuCurrentLevel === index;
+                
+                const card = document.createElement('div');
+                card.className = `sudoku-level-card ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''}`;
+                card.style.opacity = isUnlocked ? '1' : '0.5';
+                card.style.cursor = isUnlocked ? 'pointer' : 'not-allowed';
+                
+                card.innerHTML = `
+                    <div class="sudoku-level-size">${level.size}×${level.size}</div>
+                    <div><strong>${level.title}</strong></div>
+                    <div class="sudoku-level-difficulty">${level.difficulty}</div>
+                    <div class="sudoku-level-fills">${level.filledCells} цифр</div>
+                    ${isCompleted ? '<div style="color: green; margin-top: 3px; font-size: 0.7rem;">✓ Пройдено</div>' : ''}
+                    ${!isUnlocked ? '<div style="color: red; margin-top: 3px; font-size: 0.7rem;">🔒 Заблокировано</div>' : ''}
+                `;
+
+                if (isUnlocked) {
+                    card.onclick = () => {
+                        gameState.sudokuCurrentLevel = index;
+                        saveProgress();
+                        startSudokuLevel(index);
+                    };
+                } else {
+                    card.onclick = () => {
+                        alert('Сначала пройдите предыдущие уровни!');
+                    };
+                }
+
+                container.appendChild(card);
+            });
+        }
+
+        function startSudokuLevel(levelIndex) {
+            currentGame = 'sudoku';
+            const level = sudokuData.levels[levelIndex];
+            if (!level) {
+                alert("Уровень не найден!");
+                openSudokuLevels();
+                return;
+            }
+            
+            gameState.sudokuCurrentLevel = levelIndex;
+            sudokuState.currentLevel = levelIndex;
+            sudokuState.boardSize = level.size;
+            sudokuState.errors = 0;
+            sudokuState.blockSize = 3; // Всегда 3x3 блоки для классического судоку
+            
+            sudokuState.currentBoard = JSON.parse(JSON.stringify(level.board));
+            sudokuState.originalBoard = JSON.parse(JSON.stringify(level.board));
+            sudokuState.solutionBoard = JSON.parse(JSON.stringify(level.solution || []));
+            
+            document.getElementById('sudoku-level-title').innerText = 
+                `Судоку ${level.size}×${level.size} - ${level.title}`;
+            document.getElementById('sudoku-level-info').innerText = 
+                `${level.title}: ${level.difficulty} (${level.filledCells} заполненных цифр)`;
+            document.getElementById('sudoku-result-message').innerText = '';
+            
+            switchScreen('sudoku-screen');
+            renderSudokuBoard();
+            renderSudokuControls();
+            updateHintsDisplay();
+        }
+
+        function renderSudokuBoard() {
+            const grid = document.getElementById('sudoku-board');
+            grid.innerHTML = '';
+            sudokuState.selectedCell = null;
+            sudokuState.highlightedCells = [];
+            
+            const size = sudokuState.boardSize;
+            const blockSize = sudokuState.blockSize;
+            
+            grid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+            
+            // Адаптивный размер ячеек
+            let cellSize;
+            if (window.innerWidth <= 360) {
+                cellSize = 30;
+            } else if (window.innerWidth <= 400) {
+                cellSize = 33;
+            } else if (window.innerWidth <= 480) {
+                cellSize = 36;
+            } else {
+                cellSize = 40;
+            }
+            
+            grid.style.maxWidth = `${cellSize * size + 10}px`;
+            
+            for(let r = 0; r < size; r++) {
+                for(let c = 0; c < size; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'sudoku-cell';
+                    const val = sudokuState.currentBoard[r][c];
+                    const isFixed = sudokuState.originalBoard[r][c] !== 0;
+                    
+                    cell.innerText = val === 0 ? '' : val;
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    
+                    // Устанавливаем размер ячейки
+                    cell.style.width = `${cellSize}px`;
+                    cell.style.height = `${cellSize}px`;
+                    cell.style.fontSize = `${cellSize * 0.5}px`;
+                    
+                    // Толстые границы для блоков 3x3
+                    if ((c + 1) % blockSize === 0 && c < size - 1) {
+                        cell.style.borderRight = '2px solid #333';
+                    }
+                    if ((r + 1) % blockSize === 0 && r < size - 1) {
+                        cell.style.borderBottom = '2px solid #333';
+                    }
+                    
+                    if (isFixed) {
+                        cell.classList.add('fixed');
+                        cell.onclick = null;
+                    } else {
+                        cell.onclick = () => selectSudokuCell(cell, r, c);
+                    }
+                    
+                    grid.appendChild(cell);
+                }
+            }
+        }
+
+        function renderSudokuControls() {
+            const controls = document.getElementById('sudoku-controls');
+            controls.innerHTML = '';
+            
+            for(let i = 1; i <= 9; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'num-btn';
+                btn.innerText = i;
+                btn.onclick = () => setSudokuNum(i);
+                controls.appendChild(btn);
+            }
+            
+            // Кнопка очистки
+            const clearBtn = document.createElement('button');
+            clearBtn.className = 'num-btn';
+            clearBtn.innerHTML = 'C';
+            clearBtn.style.backgroundColor = '#E53935';
+            clearBtn.onclick = () => setSudokuNum(null);
+            controls.appendChild(clearBtn);
+        }
+
+        function selectSudokuCell(cell, row, col) {
+            if (sudokuState.selectedCell) {
+                sudokuState.selectedCell.element.classList.remove('selected');
+                sudokuState.highlightedCells.forEach(c => {
+                    c.element.classList.remove('highlighted');
+                });
+                sudokuState.highlightedCells = [];
+            }
+            
+            sudokuState.selectedCell = { element: cell, row, col };
+            cell.classList.add('selected');
+            highlightRelatedCells(row, col);
+        }
+
+        function highlightRelatedCells(row, col) {
+            const size = sudokuState.boardSize;
+            const blockSize = sudokuState.blockSize;
+            const blockRow = Math.floor(row / blockSize);
+            const blockCol = Math.floor(col / blockSize);
+            
+            const allCells = document.querySelectorAll('.sudoku-cell');
+            
+            allCells.forEach(cell => {
+                const r = parseInt(cell.dataset.row);
+                const c = parseInt(cell.dataset.col);
+                
+                if (r === row && c === col) return;
+                
+                const sameRow = r === row;
+                const sameCol = c === col;
+                const sameBlock = Math.floor(r / blockSize) === blockRow && Math.floor(c / blockSize) === blockCol;
+                
+                if (sameRow || sameCol || sameBlock) {
+                    if (!cell.classList.contains('fixed')) {
+                        cell.classList.add('highlighted');
+                        sudokuState.highlightedCells.push({ element: cell, row: r, col: c });
+                    }
+                }
+            });
+        }
+
+        function setSudokuNum(num) {
+            if (!sudokuState.selectedCell) {
+                alert("Выберите ячейку!");
+                return;
+            }
+            
+            const { row, col } = sudokuState.selectedCell;
+            
+            if (sudokuState.originalBoard[row][col] !== 0) {
+                alert("Эта ячейка фиксирована!");
+                return;
+            }
+            
+            sudokuState.currentBoard[row][col] = num === null ? 0 : num;
+            sudokuState.selectedCell.element.innerText = num === null ? '' : num;
+            sudokuState.selectedCell.element.classList.remove('error');
+            
+            checkForConflicts(row, col, num);
+        }
+
+        function checkForConflicts(row, col, num) {
+            if (num === null || num === 0) return;
+            
+            const size = sudokuState.boardSize;
+            const blockSize = sudokuState.blockSize;
+            
+            // Проверяем строку
+            for(let c = 0; c < size; c++) {
+                if (c !== col && sudokuState.currentBoard[row][c] === num) {
+                    markCellAsError(row, c);
+                    markCellAsError(row, col);
+                    return;
+                }
+            }
+            
+            // Проверяем столбец
+            for(let r = 0; r < size; r++) {
+                if (r !== row && sudokuState.currentBoard[r][col] === num) {
+                    markCellAsError(r, col);
+                    markCellAsError(row, col);
+                    return;
+                }
+            }
+            
+            // Проверяем блок
+            const blockRow = Math.floor(row / blockSize);
+            const blockCol = Math.floor(col / blockSize);
+            
+            for(let r = blockRow * blockSize; r < (blockRow + 1) * blockSize; r++) {
+                for(let c = blockCol * blockSize; c < (blockCol + 1) * blockSize; c++) {
+                    if (r !== row && c !== col && sudokuState.currentBoard[r][c] === num) {
+                        markCellAsError(r, c);
+                        markCellAsError(row, col);
+                        return;
+                    }
+                }
+            }
+        }
+
+        function markCellAsError(row, col) {
+            const allCells = document.querySelectorAll('.sudoku-cell');
+            allCells.forEach(cell => {
+                if (parseInt(cell.dataset.row) === row && parseInt(cell.dataset.col) === col) {
+                    cell.classList.add('error');
+                    setTimeout(() => {
+                        cell.classList.remove('error');
+                    }, 1000);
+                }
+            });
+        }
+
+        function hintSudoku() {
+            if (gameState.hints <= 0) {
+                alert("Нет подсказок!");
+                return;
+            }
+            
+            if (!sudokuState.selectedCell) {
+                alert("Выберите ячейку для подсказки!");
+                return;
+            }
+            
+            const { row, col } = sudokuState.selectedCell;
+            
+            if (sudokuState.originalBoard[row][col] !== 0) {
+                alert("Эта ячейка фиксирована!");
+                return;
+            }
+            
+            if (sudokuState.solutionBoard[row] && sudokuState.solutionBoard[row][col]) {
+                const correctNum = sudokuState.solutionBoard[row][col];
+                sudokuState.currentBoard[row][col] = correctNum;
+                sudokuState.selectedCell.element.innerText = correctNum;
+                sudokuState.selectedCell.element.classList.remove('error');
+            } else {
+                const possibleNums = findPossibleNumbers(row, col);
+                if (possibleNums.length > 0) {
+                    const correctNum = possibleNums[0];
+                    sudokuState.currentBoard[row][col] = correctNum;
+                    sudokuState.selectedCell.element.innerText = correctNum;
+                    sudokuState.selectedCell.element.classList.remove('error');
+                }
+            }
+            
+            gameState.hints--;
+            saveProgress();
+            
+            document.getElementById('sudoku-result-message').innerHTML = 
+                `<span style="color: blue;">Использована подсказка! Осталось: ${gameState.hints} 💡</span>`;
+        }
+
+        function findPossibleNumbers(row, col) {
+            const size = sudokuState.boardSize;
+            const blockSize = sudokuState.blockSize;
+            const possible = [];
+            
+            for(let num = 1; num <= size; num++) {
+                let valid = true;
+                
+                for(let c = 0; c < size; c++) {
+                    if (sudokuState.currentBoard[row][c] === num) {
+                        valid = false;
+                        break;
+                    }
+                }
+                
+                if (valid) {
+                    for(let r = 0; r < size; r++) {
+                        if (sudokuState.currentBoard[r][col] === num) {
+                            valid = false;
+                            break;
+                        }
+                    }
+                }
+                
+                if (valid) {
+                    const blockRow = Math.floor(row / blockSize);
+                    const blockCol = Math.floor(col / blockSize);
+                    
+                    for(let r = blockRow * blockSize; r < (blockRow + 1) * blockSize; r++) {
+                        for(let c = blockCol * blockSize; c < (blockCol + 1) * blockSize; c++) {
+                            if (sudokuState.currentBoard[r][c] === num) {
+                                valid = false;
+                                break;
+                            }
+                        }
+                        if (!valid) break;
+                    }
+                }
+                
+                if (valid) {
+                    possible.push(num);
+                }
+            }
+            
+            return possible;
+        }
+
+        function checkSudoku() {
+            const size = sudokuState.boardSize;
+            
+            let allFilled = true;
+            for(let r = 0; r < size; r++) {
+                for(let c = 0; c < size; c++) {
+                    if (sudokuState.currentBoard[r][c] === 0) {
+                        allFilled = false;
+                        break;
+                    }
+                }
+                if (!allFilled) break;
+            }
+            
+            if (!allFilled) {
+                document.getElementById('sudoku-result-message').innerHTML = 
+                    `<span style="color: red;">Заполните все ячейки!</span>`;
+                return;
+            }
+            
+            const isValid = validateSudoku();
+            
+            if (isValid) {
+                if (!gameState.sudokuCompletedLevels.includes(sudokuState.currentLevel)) {
+                    gameState.sudokuCompletedLevels.push(sudokuState.currentLevel);
+                    gameState.hints += 2;
+                    
+                    const nextLevel = sudokuState.currentLevel + 1;
+                    if (nextLevel < sudokuData.levels.length && !gameState.sudokuUnlockedLevels.includes(nextLevel)) {
+                        gameState.sudokuUnlockedLevels.push(nextLevel);
+                    }
+                    
+                    saveProgress();
+                }
+                
+                document.getElementById('sudoku-result-message').innerHTML = 
+                    `<span style="color: green;">Правильно! Уровень пройден! +2 подсказки 💡</span>`;
+                
+                setTimeout(() => {
+                    document.getElementById('win-message').innerText = 
+                        `Судоку ${sudokuData.levels[sudokuState.currentLevel].title} пройден!`;
+                    switchScreen('win-screen');
+                }, 1000);
+            } else {
+                document.getElementById('sudoku-result-message').innerHTML = 
+                    `<span style="color: red;">Есть ошибки! Проверьте решение.</span>`;
+            }
+        }
+
+        function validateSudoku() {
+            const size = sudokuState.boardSize;
+            const blockSize = sudokuState.blockSize;
+            
+            // Проверка строк
+            for(let r = 0; r < size; r++) {
+                const rowSet = new Set();
+                for(let c = 0; c < size; c++) {
+                    const num = sudokuState.currentBoard[r][c];
+                    if (num < 1 || num > size || rowSet.has(num)) {
+                        return false;
+                    }
+                    rowSet.add(num);
+                }
+            }
+            
+            // Проверка столбцов
+            for(let c = 0; c < size; c++) {
+                const colSet = new Set();
+                for(let r = 0; r < size; r++) {
+                    const num = sudokuState.currentBoard[r][c];
+                    if (colSet.has(num)) {
+                        return false;
+                    }
+                    colSet.add(num);
+                }
+            }
+            
+            // Проверка блоков
+            const blocksInRow = size / blockSize;
+            for(let blockR = 0; blockR < blocksInRow; blockR++) {
+                for(let blockC = 0; blockC < blocksInRow; blockC++) {
+                    const blockSet = new Set();
+                    for(let r = blockR * blockSize; r < (blockR + 1) * blockSize; r++) {
+                        for(let c = blockC * blockSize; c < (blockC + 1) * blockSize; c++) {
+                            const num = sudokuState.currentBoard[r][c];
+                            if (blockSet.has(num)) {
+                                return false;
+                            }
+                            blockSet.add(num);
+                        }
+                    }
+                }
+            }
+            
+            return true;
+        }
+
+        /* =============================== */
+        /*        ПРОМОКОДЫ                */
+        /* =============================== */
+        
+        function openPromoModal() { 
+            document.getElementById('promo-modal').style.display = 'flex'; 
+            document.getElementById('promo-input').value = '';
+            document.getElementById('promo-input').placeholder = '';
+            document.getElementById('promo-message').innerText = '';
+        }
+        
+        function closePromoModal() { 
+            document.getElementById('promo-modal').style.display = 'none'; 
+        }
+
+        function activatePromo() {
+            const input = document.getElementById('promo-input');
+            const code = input.value.trim().toUpperCase();
+            const msgEl = document.getElementById('promo-message');
+
+            if (!code) {
+                msgEl.innerText = "Введите промокод";
+                msgEl.style.color = "red";
+                return;
+            }
+
+            if (gameState.usedCodes.includes(code)) {
+                msgEl.innerText = "Этот код уже использован!";
+                msgEl.style.color = "red";
+                return;
+            }
+
+            if (promoCodes[code]) {
+                const reward = promoCodes[code];
+                gameState.usedCodes.push(code);
+
+                if (reward.type === 'hint') {
+                    gameState.hints += reward.val;
+                }
+                else if (reward.type === 'unlock_levels') {
+                    for(let i = 0; i < reward.val && i < 40; i++) {
+                        if(!gameState.unlockedLevels.includes(i)) gameState.unlockedLevels.push(i);
+                    }
+                }
+                else if (reward.type === 'unlock_secret') {
+                    if(!gameState.unlockedLevels.includes(reward.val)) gameState.unlockedLevels.push(reward.val);
+                }
+                else if (reward.type === 'sudoku_unlock') {
+                    for(let i = 0; i < sudokuData.levels.length; i++) {
+                        if(!gameState.sudokuUnlockedLevels.includes(i)) {
+                            gameState.sudokuUnlockedLevels.push(i);
+                        }
+                    }
+                }
+                else if (reward.type === 'anagram_unlock') {
+                    for(let i = 0; i < anagramData.levels.length; i++) {
+                        if(!gameState.anagramUnlockedLevels.includes(i)) {
+                            gameState.anagramUnlockedLevels.push(i);
+                        }
+                    }
+                }
+                else if (reward.type === 'quiz_unlock') {
+                    for(let i = 0; i < 40; i++) {
+                        if(!gameState.unlockedLevels.includes(i)) {
+                            gameState.unlockedLevels.push(i);
+                        }
+                    }
+                }
+
+                saveProgress();
+                msgEl.innerText = reward.msg;
+                msgEl.style.color = "green";
+                
+                setTimeout(() => {
+                    closePromoModal();
+                    updateHintsDisplay();
+                }, 1500);
+            } else {
+                msgEl.innerText = "Неверный промокод";
+                msgEl.style.color = "red";
+            }
+        }
+
+        /* =============================== */
+        /*     КНОПКА "СБРОСИТЬ ПРОГРЕСС"  */
+        /* =============================== */
+        
+        function confirmRestart() {
+            if (confirm("Вы уверены, что хотите сбросить весь прогресс? Все уровни, подсказки и результаты будут сброшены.")) {
+                restartGame();
+            }
+        }
+
+        function restartGame() {
+            gameState = {
+                unlockedLevels: [0],
+                hints: 3,
+                completedLevels: [],
+                anagramUnlockedLevels: [0],
+                anagramCompletedLevels: [],
+                anagramCurrentLevel: 0,
+                anagramCurrentWord: 0,
+                sudokuUnlockedLevels: [0],
+                sudokuCompletedLevels: [],
+                sudokuCurrentLevel: 0,
+                usedCodes: []
+            };
+            
+            currentLevel = null;
+            currentQuestionIndex = 0;
+            currentLevelData = null;
+            currentGame = null;
+            
+            saveProgress();
+            updateHintsDisplay();
+            alert("Прогресс сброшен! Начинаем заново 😊");
+            goToMainMenu();
+        }
+
+        /* =============================== */
+        /*        ИНИЦИАЛИЗАЦИЯ            */
+        /* =============================== */
+        
+        window.onload = function() {
+            loadProgress();
+            goToMainMenu();
+            
+            window.addEventListener('beforeunload', function() {
+                saveProgress();
+            });
+            
+            document.getElementById('promo-modal').addEventListener('click', function(e) {
+                if (e.target === this) closePromoModal();
+            });
+            
+            document.getElementById('promo-input').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') activatePromo();
+            });
+        };
+    </script>
+</body>
+</html>
